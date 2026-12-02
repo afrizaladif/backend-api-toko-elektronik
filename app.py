@@ -18,7 +18,8 @@ from routes.merk_routes import merk_bp
 from routes.kategori_routes import kategori_bp
 from routes.activity_log_routes import activity_log_bp
 from middleware.activity_log import register_activity_logger
-
+from flask_cors import CORS
+from flask import render_template
 
 # ==========================================
 # IMPORT ROUTES AUTENTIKASI
@@ -32,8 +33,39 @@ from routes.auth.admin_auth_routes import admin_auth_bp
 # INISIALISASI FLASK
 # ==========================================
 
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder="cors-testing",
+    static_folder="cors-testing",
+    static_url_path="/cors-static"
+)
 register_activity_logger(app)
+
+CORS(
+    app,
+    resources={
+        r"/api/*": {
+            "origins": [
+                "http://127.0.0.1:5500",
+                "http://localhost:5500"
+            ],
+            "methods": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+            ],
+            "allow_headers": [
+                "Content-Type",
+                "Authorization",
+                "X-API-Key",
+                "X-CORS-Test"
+            ]
+        }
+    }
+)
 
 # ==========================================
 # REGISTRASI BLUEPRINT
@@ -71,6 +103,19 @@ app.register_blueprint(
     admin_auth_bp
 )
 
+#Endpoint untuk menguji CORS
+@app.route("/cors-test")
+def cors_test_page():
+    return render_template("cors_test.html")
+
+@app.route("/api/cors-test", methods=["GET"])
+def cors_test():
+    return jsonify({
+        "status": "success",
+        "message": "CORS berhasil! Frontend dapat mengakses backend Flask.",
+        "server": "Flask API",
+        "cors": "enabled"
+    }), 200
 
 # ==========================================
 # ENDPOINT HALAMAN UTAMA

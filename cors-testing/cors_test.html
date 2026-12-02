@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CORS Security Testing</title>
+    <link rel="stylesheet" href="/cors-static/style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <h1>CORS Security Testing</h1>
+        <p>Pengujian Cross-Origin Resource Sharing pada Backend API</p>
+      </header>
+
+      <section class="panel">
+        <h2>Konfigurasi Pengujian</h2>
+
+        <label for="endpoint">URL Endpoint API</label>
+        <input
+          type="url"
+          id="endpoint"
+          value="http://127.0.0.1:5000/api/produk"
+        />
+
+        <label for="token">
+          JWT Token
+          <span class="optional">(opsional)</span>
+        </label>
+
+        <textarea
+          id="token"
+          rows="3"
+          placeholder="Tempel token JWT di sini"
+        ></textarea>
+
+        <button id="testButton">Mulai Pengujian CORS</button>
+
+        <p class="hint">
+          Pengujian menggunakan request GET dengan custom header untuk memicu
+          preflight OPTIONS.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Hasil Pengujian</h2>
+
+        <div id="result" class="result neutral">
+          <strong>Belum diuji</strong>
+          <p>Klik tombol untuk memulai pengujian.</p>
+        </div>
+
+        <h3>Respons API</h3>
+        <pre id="response">Belum ada respons.</pre>
+      </section>
+    </main>
+
+    <script src="/cors-static/script.js"></script>
+  </body>
+</html>

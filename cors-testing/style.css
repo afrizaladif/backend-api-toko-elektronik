@@ -1,0 +1,152 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #1f2937;
+  background: #eef2f8;
+}
+
+.container {
+  width: min(100%, 1060px);
+  margin: 0 auto;
+}
+
+.hero {
+  padding: 32px 36px;
+  margin-bottom: 28px;
+  color: white;
+  border-radius: 22px;
+  background: linear-gradient(115deg, #111827, #2563eb);
+}
+
+.hero h1 {
+  margin: 0 0 12px;
+  font-size: 40px;
+}
+
+.hero p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.panel {
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+h2 {
+  margin: 0 0 22px;
+  font-size: 28px;
+}
+
+label {
+  display: block;
+  margin: 16px 0 8px;
+  font-weight: bold;
+}
+
+.optional,
+.hint {
+  color: #6b7280;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+input,
+textarea {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font: inherit;
+}
+
+input:focus,
+textarea:focus {
+  outline: 3px solid rgba(37, 99, 235, 0.15);
+  border-color: #2563eb;
+}
+
+button {
+  margin-top: 18px;
+  padding: 14px 22px;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  background: #2563eb;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1d4ed8;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.result {
+  padding: 20px;
+  border-left: 6px solid #94a3b8;
+  border-radius: 10px;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.result p {
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+
+.result.success {
+  border-left-color: #16a34a;
+}
+
+.result.warning {
+  border-left-color: #f59e0b;
+}
+
+.result.error {
+  border-left-color: #dc2626;
+}
+
+pre {
+  padding: 18px;
+  min-height: 80px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #111827;
+  color: #e5e7eb;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 14px;
+  }
+
+  .hero,
+  .panel {
+    padding: 22px 18px;
+  }
+
+  .hero h1 {
+    font-size: 28px;
+  }
+
+  .hero p {
+    font-size: 16px;
+  }
+}
