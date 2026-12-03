@@ -5,7 +5,10 @@ from flask import request
 from models import produk
 
 
-# Field produk yang boleh ditambahkan atau diperbarui
+# ==========================================
+# FIELD PRODUK YANG DIIZINKAN
+# ==========================================
+
 FIELDS = {
     "id_merk",
     "id_kategori",
@@ -25,24 +28,29 @@ def validate(data, partial=False, allow_id=False):
     Memvalidasi data produk.
 
     partial=True:
-        Untuk PATCH, field yang dikirim saja yang divalidasi.
+        Digunakan untuk PATCH.
+        Hanya field yang dikirim yang divalidasi.
 
     allow_id=True:
-        Untuk POST, id_produk boleh dikirim.
+        Digunakan untuk POST.
+        id_produk boleh dikirim.
     """
 
+    # Memastikan body berupa JSON object
     if not isinstance(data, dict):
         return "Body harus berupa JSON object"
 
-    # ID produk hanya boleh dikirim saat POST
+    # Memastikan ID tidak diubah melalui PUT/PATCH
     if not allow_id and "id_produk" in data:
         return "id_produk tidak boleh diubah"
 
+    # Field yang diperbolehkan
     allowed_fields = set(FIELDS)
 
     if allow_id:
         allowed_fields.add("id_produk")
 
+    # Memeriksa field yang tidak dikenal
     unknown_fields = set(data.keys()) - allowed_fields
 
     if unknown_fields:
@@ -51,7 +59,7 @@ def validate(data, partial=False, allow_id=False):
             + ", ".join(sorted(unknown_fields))
         )
 
-    # POST dan PUT harus mengirim seluruh field
+    # POST dan PUT wajib mengirim seluruh field
     if not partial:
         missing_fields = FIELDS - set(data.keys())
 
@@ -61,11 +69,28 @@ def validate(data, partial=False, allow_id=False):
                 + ", ".join(sorted(missing_fields))
             )
 
-    # PATCH harus mengirim minimal satu field
+    # PATCH wajib mengirim minimal satu field
     if partial and not data:
         return "Kirim minimal satu field yang ingin diubah"
 
-    # Validasi field teks
+    # ======================================
+    # VALIDASI ID PRODUK
+    # ======================================
+
+    if allow_id:
+
+        id_produk = data.get("id_produk")
+
+        if not isinstance(id_produk, str) or not id_produk.strip():
+            return "id_produk wajib berupa teks dan tidak boleh kosong"
+
+        if len(id_produk.strip()) > 20:
+            return "id_produk maksimal 20 karakter"
+
+    # ======================================
+    # VALIDASI FIELD TEKS
+    # ======================================
+
     text_fields = {
         "id_merk": 20,
         "id_kategori": 20,
@@ -79,13 +104,19 @@ def validate(data, partial=False, allow_id=False):
 
         value = data[field]
 
-        if not isinstance(value, str) or not value.strip():
-            return f"{field} harus berupa teks yang tidak kosong"
+        if not isinstance(value, str):
+            return f"{field} harus berupa teks"
+
+        if not value.strip():
+            return f"{field} tidak boleh kosong"
 
         if len(value.strip()) > max_length:
             return f"{field} maksimal {max_length} karakter"
 
-    # Validasi harga dan diskon
+    # ======================================
+    # VALIDASI HARGA DAN DISKON
+    # ======================================
+
     numeric_fields = (
         "harga_produk",
         "diskon_produk"
@@ -98,41 +129,78 @@ def validate(data, partial=False, allow_id=False):
 
         value = data[field]
 
+        # Boolean tidak boleh dianggap angka
         if isinstance(value, bool):
+            return f"{field} harus berupa angka"
+
+        # JSON harus mengirim angka, bukan teks
+        if not isinstance(value, (int, float)):
             return f"{field} harus berupa angka"
 
         try:
             number = Decimal(str(value))
 
         except (InvalidOperation, ValueError, TypeError):
-            return f"{field} harus berupa angka"
+            return f"{field} harus berupa angka yang valid"
 
+        # Menolak NaN dan Infinity
         if not number.is_finite():
             return f"{field} harus berupa angka yang valid"
 
+        # Harga tidak boleh negatif
         if field == "harga_produk" and number < 0:
             return "harga_produk tidak boleh negatif"
 
+        # Diskon antara 0 sampai 100 persen
         if field == "diskon_produk":
+
             if number < 0 or number > 100:
                 return "diskon_produk harus antara 0 sampai 100"
 
+        # Maksimal dua angka di belakang koma
         if number.as_tuple().exponent < -2:
             return f"{field} maksimal 2 angka di belakang koma"
 
-    # Validasi stok
+    # ======================================
+    # VALIDASI STOK
+    # ======================================
+
     if "stok" in data:
 
         value = data["stok"]
 
-        if value is not None:
-            if isinstance(value, bool) or not isinstance(value, int):
-                return "stok harus berupa bilangan bulat atau null"
+        if isinstance(value, bool) or not isinstance(value, int):
+            return "stok harus berupa bilangan bulat"
 
-            if value < 0:
-                return "stok tidak boleh negatif"
+        if value < 0:
+            return "stok tidak boleh negatif"
 
     return None
+
+
+# ==========================================
+# NORMALISASI DATA PRODUK
+# ==========================================
+
+def normalize_data(data):
+    """
+    Membersihkan spasi pada field teks.
+    """
+
+    normalized = data.copy()
+
+    text_fields = {
+        "id_merk",
+        "id_kategori",
+        "nama_produk"
+    }
+
+    for field in text_fields:
+
+        if field in normalized and isinstance(normalized[field], str):
+            normalized[field] = normalized[field].strip()
+
+    return normalized
 
 
 # ==========================================
@@ -170,6 +238,7 @@ def get_by_id(id_produk):
             }, 404
 
         return {
+            "message": "Data produk berhasil diambil",
             "data": data
         }, 200
 
@@ -185,27 +254,10 @@ def get_by_id(id_produk):
 
 def create():
 
+    # Mengambil body JSON
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict):
-        return {
-            "message": "Body harus berupa JSON object"
-        }, 400
-
-    id_produk = data.get("id_produk")
-
-    if not isinstance(id_produk, str) or not id_produk.strip():
-        return {
-            "message": "id_produk wajib diisi"
-        }, 400
-
-    id_produk = id_produk.strip()
-
-    if len(id_produk) > 20:
-        return {
-            "message": "id_produk maksimal 20 karakter"
-        }, 400
-
+    # Validasi seluruh data
     error = validate(data, allow_id=True)
 
     if error:
@@ -213,6 +265,12 @@ def create():
             "message": error
         }, 400
 
+    # Membersihkan data teks
+    data = normalize_data(data)
+
+    id_produk = data["id_produk"].strip()
+
+    # Memisahkan ID produk dari atribut lainnya
     product_data = {
         key: value
         for key, value in data.items()
@@ -220,7 +278,8 @@ def create():
     }
 
     try:
-        # Cek ID produk apakah sudah digunakan
+
+        # Memeriksa apakah ID produk sudah digunakan
         existing = produk.get_by_id(id_produk)
 
         if existing is not None:
@@ -228,6 +287,7 @@ def create():
                 "message": "ID produk sudah digunakan"
             }, 409
 
+        # Menyimpan produk
         produk.create({
             "id_produk": id_produk,
             **product_data
@@ -245,10 +305,9 @@ def create():
         return {
             "message": (
                 "Gagal menambahkan produk. "
-                "Periksa ID produk, merk, kategori, "
-                "dan relasi foreign key."
+                "Periksa kembali data dan relasi foreign key."
             )
-        }, 400
+        }, 500
 
 
 # ==========================================
@@ -257,7 +316,7 @@ def create():
 
 def update(id_produk, partial=False):
 
-    # Pastikan produk tersedia
+    # Memeriksa keberadaan produk
     try:
         existing = produk.get_by_id(id_produk)
 
@@ -271,8 +330,10 @@ def update(id_produk, partial=False):
             "message": "Produk tidak ditemukan"
         }, 404
 
+    # Mengambil body JSON
     data = request.get_json(silent=True)
 
+    # Validasi data
     error = validate(
         data,
         partial=partial
@@ -283,35 +344,40 @@ def update(id_produk, partial=False):
             "message": error
         }, 400
 
-    if partial:
-        # PATCH hanya memperbarui field yang dikirim
-        update_data = data
-
-        merged_data = {
-            field: existing.get(field)
-            for field in FIELDS
-        }
-
-        merged_data.update(data)
-
-    else:
-        # PUT mengganti seluruh atribut produk
-        update_data = data
-        merged_data = data
+    # Membersihkan data teks
+    data = normalize_data(data)
 
     try:
 
         if partial:
+
+            # PATCH hanya memperbarui field yang dikirim
+            update_data = data
+
             produk.patch(
                 id_produk,
                 update_data
             )
 
+            # Menggabungkan data lama dengan data baru
+            merged_data = {
+                field: existing.get(field)
+                for field in FIELDS
+            }
+
+            merged_data.update(update_data)
+
         else:
+
+            # PUT mengganti seluruh atribut produk
+            update_data = data
+
             produk.update(
                 id_produk,
                 update_data
             )
+
+            merged_data = update_data
 
         return {
             "message": "Produk berhasil diperbarui",
@@ -325,10 +391,9 @@ def update(id_produk, partial=False):
         return {
             "message": (
                 "Gagal memperbarui produk. "
-                "Periksa data merk, kategori, "
-                "dan relasi foreign key."
+                "Periksa kembali data dan relasi foreign key."
             )
-        }, 400
+        }, 500
 
 
 # ==========================================
@@ -338,6 +403,8 @@ def update(id_produk, partial=False):
 def delete(id_produk):
 
     try:
+
+        # Memeriksa keberadaan produk
         existing = produk.get_by_id(id_produk)
 
         if existing is None:
@@ -345,6 +412,7 @@ def delete(id_produk):
                 "message": "Produk tidak ditemukan"
             }, 404
 
+        # Menghapus produk
         produk.delete(id_produk)
 
         return {

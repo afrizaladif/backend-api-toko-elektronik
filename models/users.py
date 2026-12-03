@@ -1,6 +1,6 @@
 
 from db import get_connection
-from werkzeug.security import generate_password_hash
+from extension import bcrypt
 
 
 # =====================================
@@ -18,10 +18,25 @@ REQUIRED_FIELDS = set(ALLOWED_FIELDS)
 
 
 # =====================================
+# HASH PASSWORD
+# =====================================
+
+def hash_password(password):
+    """
+    Mengubah password menjadi hash bcrypt.
+    """
+
+    return bcrypt.generate_password_hash(
+        password
+    ).decode("utf-8")
+
+
+# =====================================
 # VALIDASI DATA USER
 # =====================================
 
 def validate_data(data):
+
     if not isinstance(data, dict):
         raise ValueError("Data harus berupa JSON object")
 
@@ -42,6 +57,7 @@ def validate_data(data):
         )
 
     for field in ALLOWED_FIELDS:
+
         value = data[field]
 
         if not isinstance(value, str) or not value.strip():
@@ -52,16 +68,21 @@ def validate_data(data):
     if "@" not in data["email"]:
         raise ValueError("Format email tidak valid")
 
+    if len(data["password"].encode("utf-8")) > 72:
+        raise ValueError("Password maksimal 72 byte")
+
 
 # =====================================
 # GET ALL USERS
 # =====================================
 
 def get_all():
+
     connection = get_connection()
     cursor = connection.cursor(dictionary=True, buffered=True)
 
     try:
+
         cursor.execute("""
             SELECT
                 id_user,
@@ -86,10 +107,12 @@ def get_all():
 # =====================================
 
 def get_by_id(id_user):
+
     connection = get_connection()
     cursor = connection.cursor(dictionary=True, buffered=True)
 
     try:
+
         cursor.execute("""
             SELECT
                 id_user,
@@ -112,14 +135,16 @@ def get_by_id(id_user):
 
 # =====================================
 # GET USER BY EMAIL
-# KHUSUS KEBUTUHAN LOGIN CUSTOMER
+# KHUSUS KEBUTUHAN LOGIN
 # =====================================
 
 def get_by_email(email):
+
     connection = get_connection()
     cursor = connection.cursor(dictionary=True, buffered=True)
 
     try:
+
         cursor.execute("""
             SELECT
                 id_user,
@@ -143,6 +168,7 @@ def get_by_email(email):
 # =====================================
 
 def _create_user(data, role):
+
     validate_data(data)
 
     connection = get_connection()
@@ -151,6 +177,7 @@ def _create_user(data, role):
     lock_acquired = False
 
     try:
+
         # Mengunci proses pembuatan ID
         cursor.execute(
             "SELECT GET_LOCK(%s, 10)",
@@ -196,8 +223,8 @@ def _create_user(data, role):
 
         id_user = f"USR{new_number:03d}"
 
-        # Hash password
-        password_hash = generate_password_hash(data["password"])
+        # Hash password menggunakan bcrypt
+        password_hash = hash_password(data["password"])
 
         # Menyimpan user
         cursor.execute("""
@@ -228,6 +255,7 @@ def _create_user(data, role):
         raise
 
     finally:
+
         if lock_acquired:
             try:
                 cursor.execute(
@@ -264,13 +292,16 @@ def create_admin(data):
 # =====================================
 
 def update(id_user, data):
+
     validate_data(data)
 
     connection = get_connection()
     cursor = connection.cursor(buffered=True)
 
     try:
-        password_hash = generate_password_hash(data["password"])
+
+        # Hash password menggunakan bcrypt
+        password_hash = hash_password(data["password"])
 
         cursor.execute("""
             UPDATE users
@@ -289,6 +320,7 @@ def update(id_user, data):
         ))
 
         affected_rows = cursor.rowcount
+
         connection.commit()
 
         return affected_rows
@@ -307,6 +339,7 @@ def update(id_user, data):
 # =====================================
 
 def patch(id_user, data):
+
     if not isinstance(data, dict):
         raise ValueError("Data harus berupa JSON object")
 
@@ -319,21 +352,34 @@ def patch(id_user, data):
         )
 
     if not data:
-        raise ValueError("Tidak ada data yang ingin diperbarui")
+        raise ValueError(
+            "Tidak ada data yang ingin diperbarui"
+        )
 
     for field, value in data.items():
+
         if not isinstance(value, str) or not value.strip():
             raise ValueError(
                 f"{field} wajib berupa teks dan tidak boleh kosong"
             )
 
+        if len(value) > 255:
+            raise ValueError(
+                f"{field} maksimal 255 karakter"
+            )
+
     if "email" in data and "@" not in data["email"]:
         raise ValueError("Format email tidak valid")
+
+    if "password" in data:
+        if len(data["password"].encode("utf-8")) > 72:
+            raise ValueError("Password maksimal 72 byte")
 
     connection = get_connection()
     cursor = connection.cursor(buffered=True)
 
     try:
+
         fields = [
             field for field in ALLOWED_FIELDS
             if field in data
@@ -346,10 +392,12 @@ def patch(id_user, data):
         values = []
 
         for field in fields:
+
             value = data[field]
 
+            # Hash hanya jika password diperbarui
             if field == "password":
-                value = generate_password_hash(value)
+                value = hash_password(value)
 
             values.append(value)
 
@@ -365,6 +413,7 @@ def patch(id_user, data):
         )
 
         affected_rows = cursor.rowcount
+
         connection.commit()
 
         return affected_rows
@@ -383,16 +432,19 @@ def patch(id_user, data):
 # =====================================
 
 def delete(id_user):
+
     connection = get_connection()
     cursor = connection.cursor(buffered=True)
 
     try:
+
         cursor.execute("""
             DELETE FROM users
             WHERE id_user = %s
         """, (id_user,))
 
         affected_rows = cursor.rowcount
+
         connection.commit()
 
         return affected_rows

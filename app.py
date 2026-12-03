@@ -1,11 +1,9 @@
 from flask import Flask, jsonify
 from db import get_connection
 
-
 # ==========================================
 # IMPORT ROUTES / BLUEPRINT
 # ==========================================
-
 from routes.users_routes import users_bp
 from routes.produk_routes import produk_bp
 from routes.pembelian_routes import pembelian_bp
@@ -18,53 +16,41 @@ from routes.merk_routes import merk_bp
 from routes.kategori_routes import kategori_bp
 from routes.activity_log_routes import activity_log_bp
 from middleware.activity_log import register_activity_logger
-from flask_cors import CORS
-from flask import render_template
+from security.cors import init_cors
+from flask import render_template, jsonify
+from flask_talisman import Talisman
+from extension import limiter, bcrypt
 
 # ==========================================
 # IMPORT ROUTES AUTENTIKASI
 # ==========================================
-
-from routes.auth.auth_routes import auth_bp
+from routes.auth.auth_routes import auth_bp, limiter
 from routes.auth.admin_auth_routes import admin_auth_bp
-
 
 # ==========================================
 # INISIALISASI FLASK
 # ==========================================
-
 app = Flask(
     __name__,
     template_folder="cors-testing",
     static_folder="cors-testing",
     static_url_path="/cors-static"
 )
+
+limiter.init_app(app)
+bcrypt.init_app(app)
+init_cors(app)
+
 register_activity_logger(app)
 
-CORS(
+# Konfigurasi Security Headers
+Talisman(
     app,
-    resources={
-        r"/api/*": {
-            "origins": [
-                "http://127.0.0.1:5500",
-                "http://localhost:5500"
-            ],
-            "methods": [
-                "GET",
-                "POST",
-                "PUT",
-                "PATCH",
-                "DELETE",
-                "OPTIONS"
-            ],
-            "allow_headers": [
-                "Content-Type",
-                "Authorization",
-                "X-API-Key",
-                "X-CORS-Test"
-            ]
-        }
-    }
+    force_https=False,
+    strict_transport_security=False,
+    frame_options="DENY",
+    x_content_type_options=True,
+    referrer_policy="no-referrer"
 )
 
 # ==========================================
@@ -83,7 +69,6 @@ app.register_blueprint(detail_supply_bp)
 app.register_blueprint(merk_bp)
 app.register_blueprint(kategori_bp)
 app.register_blueprint(activity_log_bp)
-
 
 # ==========================================
 # REGISTRASI BLUEPRINT AUTENTIKASI
@@ -185,6 +170,17 @@ def not_found(error):
         "message": "Endpoint tidak ditemukan."
     }), 404
 
+# ==========================================
+# PENANGANAN ERROR 429
+# ==========================================
+@app.errorhandler(429)
+def ratelimit_handler(e):
+    return jsonify({
+        "status": "error",
+        "code": 429,
+        "message": "Terlalu banyak percobaan request.",
+        "detail": "Silakan coba kembali setelah beberapa saat."
+    }), 429
 
 # ==========================================
 # PENANGANAN ERROR 500
