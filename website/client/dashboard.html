@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Dashboard | CORS Testing Portal</title>
+
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+
+  <body>
+    <!-- NAVBAR -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-icon">C</div>
+        <span>CORS TESTING PORTAL</span>
+      </div>
+
+      <div class="user-menu">
+        <span id="userEmail">Pengguna</span>
+
+        <button type="button" class="logout-button" id="logoutButton">
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <main class="dashboard-container">
+      <!-- HEADER DASHBOARD -->
+      <section class="welcome-section">
+        <span class="eyebrow">API SECURITY TOOL</span>
+
+        <h1>CORS Testing Dashboard</h1>
+
+        <p>
+          Lakukan pengujian komunikasi lintas origin antara frontend dan backend
+          API.
+        </p>
+      </section>
+
+      <!-- INFORMASI KONEKSI -->
+      <section class="info-grid">
+        <div class="info-card">
+          <span>Frontend Origin</span>
+
+          <strong id="frontendOrigin">-</strong>
+        </div>
+
+        <div class="info-card">
+          <span>Backend API</span>
+
+          <strong>127.0.0.1:5000</strong>
+        </div>
+
+        <div class="info-card">
+          <span>Status Autentikasi</span>
+
+          <strong class="authenticated"> Authenticated </strong>
+        </div>
+      </section>
+
+      <!-- KONFIGURASI REQUEST -->
+      <section class="card">
+        <div class="section-heading">
+          <h2>Konfigurasi Request</h2>
+
+          <p>Tentukan endpoint dan metode HTTP yang ingin kamu uji.</p>
+        </div>
+
+        <form id="corsForm">
+          <!-- ENDPOINT -->
+          <div class="form-group">
+            <label for="endpoint"> API Endpoint </label>
+
+            <input
+              type="url"
+              id="endpoint"
+              name="endpoint"
+              value="http://127.0.0.1:5000/api/produk"
+              placeholder="Masukkan URL endpoint API"
+              required
+            />
+          </div>
+
+          <!-- HTTP METHOD -->
+          <div class="form-row">
+            <div class="form-group">
+              <label for="method"> HTTP Method </label>
+
+              <select id="method" name="method">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Authorization</label>
+
+              <input type="text" value="Bearer JWT Token" disabled />
+            </div>
+          </div>
+
+          <!-- REQUEST BODY -->
+          <div class="form-group" id="bodyGroup">
+            <label for="requestBody"> Request Body (JSON) </label>
+
+            <textarea
+              id="requestBody"
+              name="requestBody"
+              rows="6"
+              placeholder='{
+    "nama_produk": "Laptop",
+    "harga": 10000000
+}'
+            ></textarea>
+
+            <small> Isi JSON untuk metode POST, PUT, atau PATCH. </small>
+          </div>
+
+          <!-- TOMBOL PENGUJIAN -->
+          <button type="submit" id="testButton">Mulai Pengujian CORS</button>
+        </form>
+      </section>
+
+      <!-- HASIL PENGUJIAN -->
+      <section class="card">
+        <div class="section-heading">
+          <h2>Hasil Pengujian</h2>
+
+          <p>Informasi hasil komunikasi frontend dengan backend API.</p>
+        </div>
+
+        <!-- STATUS -->
+        <div
+          id="result"
+          class="result neutral"
+          role="status"
+          aria-live="polite"
+        >
+          <strong>Belum ada pengujian</strong>
+
+          <p>Silakan kirim request untuk memulai pengujian.</p>
+        </div>
+
+        <!-- DETAIL RESPONSE -->
+        <div class="info-grid result-info">
+          <div class="info-card">
+            <span>HTTP Status</span>
+
+            <strong id="httpStatus">-</strong>
+          </div>
+
+          <div class="info-card">
+            <span>Response Time</span>
+
+            <strong id="responseTime">-</strong>
+          </div>
+
+          <div class="info-card">
+            <span>HTTP Method</span>
+
+            <strong id="usedMethod">-</strong>
+          </div>
+        </div>
+
+        <!-- RESPONSE BODY -->
+        <h3>Response Body</h3>
+
+        <pre id="response">Belum ada respons.</pre>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="dashboard-footer">
+        CORS Testing Portal | Backend API Project
+      </footer>
+    </main>
+
+    <!-- JAVASCRIPT DASHBOARD -->
+    <script src="/static/cors.js"></script>
+  </body>
+</html>

@@ -3,58 +3,80 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CORS Security Testing</title>
-    <link rel="stylesheet" href="/cors-static/style.css" />
+
+    <title>CORS Testing Dashboard</title>
+
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main class="container">
-      <header class="hero">
-        <h1>CORS Security Testing</h1>
+      <header class="header">
+        <div class="logo">CORS TEST</div>
+        <h1>CORS Testing Dashboard</h1>
         <p>Pengujian Cross-Origin Resource Sharing pada Backend API</p>
       </header>
 
-      <section class="panel">
+      <section class="card">
         <h2>Konfigurasi Pengujian</h2>
 
-        <label for="endpoint">URL Endpoint API</label>
-        <input
-          type="url"
-          id="endpoint"
-          value="http://127.0.0.1:5000/api/produk"
-        />
+        <div class="form-group">
+          <label for="endpoint">API Endpoint</label>
+          <input
+            type="url"
+            id="endpoint"
+            placeholder="http://127.0.0.1:5000/api/produk"
+            value="http://127.0.0.1:5000/api/produk"
+          />
+        </div>
 
-        <label for="token">
-          JWT Token
-          <span class="optional">(opsional)</span>
-        </label>
+        <div class="form-group">
+          <label for="token">JWT Token (Opsional)</label>
+          <input
+            type="password"
+            id="token"
+            placeholder="Masukkan JWT token jika diperlukan"
+          />
+          <small>
+            Kosongkan jika endpoint tidak membutuhkan autentikasi.
+          </small>
+        </div>
 
-        <textarea
-          id="token"
-          rows="3"
-          placeholder="Tempel token JWT di sini"
-        ></textarea>
-
-        <button id="testButton">Mulai Pengujian CORS</button>
-
-        <p class="hint">
-          Pengujian menggunakan request GET dengan custom header untuk memicu
-          preflight OPTIONS.
-        </p>
+        <button type="button" id="testButton">Mulai Pengujian CORS</button>
       </section>
 
-      <section class="panel">
+      <section class="card">
         <h2>Hasil Pengujian</h2>
 
         <div id="result" class="result neutral">
-          <strong>Belum diuji</strong>
-          <p>Klik tombol untuk memulai pengujian.</p>
+          <strong>Belum ada pengujian</strong>
+          <p>Klik tombol untuk mulai menguji CORS.</p>
         </div>
 
-        <h3>Respons API</h3>
+        <div class="metadata">
+          <div>
+            <span>HTTP Status</span>
+            <strong id="httpStatus">-</strong>
+          </div>
+
+          <div>
+            <span>Waktu Respons</span>
+            <strong id="responseTime">-</strong>
+          </div>
+
+          <div>
+            <span>Origin Website</span>
+            <strong id="origin">-</strong>
+          </div>
+        </div>
+
+        <h3>Response Body</h3>
+
         <pre id="response">Belum ada respons.</pre>
       </section>
+
+      <footer>CORS Testing Dashboard | Backend API Project</footer>
     </main>
 
-    <script src="/cors-static/script.js"></script>
+    <script src="script.js"></script>
   </body>
 </html>

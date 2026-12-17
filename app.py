@@ -1,5 +1,22 @@
+
 from flask import Flask, jsonify
 from db import get_connection
+
+# ==========================================
+# IMPORT EXTENSIONS
+# ==========================================
+from extension import limiter, bcrypt
+
+# ==========================================
+# IMPORT SECURITY
+# ==========================================
+from security.cors import init_cors
+from flask_talisman import Talisman
+
+# ==========================================
+# IMPORT MIDDLEWARE
+# ==========================================
+from middleware.activity_log import register_activity_logger
 
 # ==========================================
 # IMPORT ROUTES / BLUEPRINT
@@ -15,35 +32,52 @@ from routes.detail_supply_routes import detail_supply_bp
 from routes.merk_routes import merk_bp
 from routes.kategori_routes import kategori_bp
 from routes.activity_log_routes import activity_log_bp
-from middleware.activity_log import register_activity_logger
-from security.cors import init_cors
-from flask import render_template, jsonify
-from flask_talisman import Talisman
-from extension import limiter, bcrypt
 
 # ==========================================
 # IMPORT ROUTES AUTENTIKASI
 # ==========================================
-from routes.auth.auth_routes import auth_bp, limiter
+from routes.auth.auth_routes import auth_bp
 from routes.auth.admin_auth_routes import admin_auth_bp
+
+from pathlib import Path
+from flask import Flask, jsonify, render_template
+
+BASE_DIR = Path(__file__).resolve().parent
+CLIENT_DIR = BASE_DIR / "website" / "client"
 
 # ==========================================
 # INISIALISASI FLASK
 # ==========================================
 app = Flask(
     __name__,
-    template_folder="cors-testing",
-    static_folder="cors-testing",
-    static_url_path="/cors-static"
+    template_folder=str(CLIENT_DIR),
+    static_folder=str(CLIENT_DIR),
+    static_url_path="/static"
 )
 
+
+# ==========================================
+# INISIALISASI EXTENSIONS
+# ==========================================
 limiter.init_app(app)
 bcrypt.init_app(app)
+
+
+# ==========================================
+# KONFIGURASI CORS
+# ==========================================
 init_cors(app)
 
+
+# ==========================================
+# ACTIVITY LOGGER
+# ==========================================
 register_activity_logger(app)
 
-# Konfigurasi Security Headers
+
+# ==========================================
+# SECURITY HEADERS
+# ==========================================
 Talisman(
     app,
     force_https=False,
@@ -53,11 +87,10 @@ Talisman(
     referrer_policy="no-referrer"
 )
 
-# ==========================================
-# REGISTRASI BLUEPRINT
-# ==========================================
 
-# Blueprint data utama
+# ==========================================
+# REGISTRASI BLUEPRINT DATA UTAMA
+# ==========================================
 app.register_blueprint(users_bp)
 app.register_blueprint(produk_bp)
 app.register_blueprint(pembelian_bp)
@@ -70,29 +103,54 @@ app.register_blueprint(merk_bp)
 app.register_blueprint(kategori_bp)
 app.register_blueprint(activity_log_bp)
 
+@app.route("/register", methods=["GET"])
+def register_page():
+    return render_template("register.html")
+
+# ==========================================
+# FRONTEND - HALAMAN LOGIN
+# ==========================================
+@app.route("/", methods=["GET"])
+def login_page():
+    return render_template("login.html")
+
+
+# ==========================================
+# FRONTEND - HALAMAN DASHBOARD
+# ==========================================
+@app.route("/dashboard", methods=["GET"])
+def dashboard_page():
+    return render_template("dashboard.html")
+
 # ==========================================
 # REGISTRASI BLUEPRINT AUTENTIKASI
 # ==========================================
 
-# Blueprint autentikasi user
-# Route di dalam auth_bp akan mendapatkan prefix /api
+# Autentikasi user
 app.register_blueprint(
     auth_bp,
     url_prefix="/api"
 )
 
+# Autentikasi admin
+app.register_blueprint(admin_auth_bp)
 
-# Blueprint autentikasi admin
-# Route admin sudah memiliki prefix /api di dalam file route
-app.register_blueprint(
-    admin_auth_bp
-)
 
-#Endpoint untuk menguji CORS
-@app.route("/cors-test")
-def cors_test_page():
-    return render_template("cors_test.html")
+# ==========================================
+# API - STATUS BACKEND
+# ==========================================
+@app.route("/api/status", methods=["GET"])
+def api_status():
+    return jsonify({
+        "status": "success",
+        "message": "Backend API Toko Elektronik aktif.",
+        "server": "Flask API"
+    }), 200
 
+
+# ==========================================
+# API - PENGUJIAN CORS
+# ==========================================
 @app.route("/api/cors-test", methods=["GET"])
 def cors_test():
     return jsonify({
@@ -102,24 +160,13 @@ def cors_test():
         "cors": "enabled"
     }), 200
 
-# ==========================================
-# ENDPOINT HALAMAN UTAMA
-# ==========================================
-
-@app.route("/", methods=["GET"])
-def home():
-    return jsonify({
-        "status": "success",
-        "pesan": "Backend API Toko Elektronik aktif."
-    }), 200
-
 
 # ==========================================
-# ENDPOINT CEK KONEKSI DATABASE
+# CEK KONEKSI DATABASE
 # ==========================================
-
 @app.route("/test-db", methods=["GET"])
 def test_db():
+
     conn = None
 
     try:
@@ -128,27 +175,27 @@ def test_db():
         if conn is None:
             return jsonify({
                 "status": "error",
-                "pesan": "Koneksi database gagal."
+                "message": "Koneksi database gagal."
             }), 500
 
         if conn.is_connected():
             return jsonify({
                 "status": "success",
-                "pesan": "Koneksi database berhasil.",
+                "message": "Koneksi database berhasil.",
                 "database": "api"
             }), 200
 
         return jsonify({
             "status": "error",
-            "pesan": "Koneksi database tidak aktif."
+            "message": "Koneksi database tidak aktif."
         }), 500
 
     except Exception as error:
-        print("Error koneksi database:", error)
+        app.logger.error("Error koneksi database: %s", error)
 
         return jsonify({
             "status": "error",
-            "pesan": "Tidak dapat terhubung ke database."
+            "message": "Tidak dapat terhubung ke database."
         }), 500
 
     finally:
@@ -156,25 +203,29 @@ def test_db():
             try:
                 conn.close()
             except Exception as error:
-                print("Error menutup koneksi database:", error)
+                app.logger.error(
+                    "Error menutup koneksi database: %s",
+                    error
+                )
 
 
 # ==========================================
 # PENANGANAN ERROR 404
 # ==========================================
-
 @app.errorhandler(404)
 def not_found(error):
     return jsonify({
         "status": "error",
+        "code": 404,
         "message": "Endpoint tidak ditemukan."
     }), 404
+
 
 # ==========================================
 # PENANGANAN ERROR 429
 # ==========================================
 @app.errorhandler(429)
-def ratelimit_handler(e):
+def ratelimit_handler(error):
     return jsonify({
         "status": "error",
         "code": 429,
@@ -182,19 +233,22 @@ def ratelimit_handler(e):
         "detail": "Silakan coba kembali setelah beberapa saat."
     }), 429
 
+
 # ==========================================
 # PENANGANAN ERROR 500
 # ==========================================
-
 @app.errorhandler(500)
 def internal_server_error(error):
     return jsonify({
         "status": "error",
+        "code": 500,
         "message": "Terjadi kesalahan pada server."
     }), 500
 
 
-
+# ==========================================
+# MENJALANKAN FLASK
+# ==========================================
 if __name__ == "__main__":
     app.run(
         host="127.0.0.1",

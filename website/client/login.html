@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Login | CORS Testing Portal</title>
+
+    <link rel="stylesheet" href="/static/css/login.css" />
+  </head>
+
+  <body class="login-page">
+    <main class="login-container">
+      <!-- BRAND -->
+      <div class="brand">
+        <div class="brand-icon">C</div>
+        <span>CORS TESTING PORTAL</span>
+      </div>
+
+      <!-- LOGIN CARD -->
+      <section class="login-card">
+        <div class="login-heading">
+          <span class="eyebrow">WELCOME BACK</span>
+
+          <h1>Login</h1>
+
+          <p>Masuk untuk mengakses dashboard pengujian CORS API.</p>
+        </div>
+
+        <!-- FORM LOGIN -->
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="email">Email</label>
+
+            <input
+              type="email"
+              id="email"
+              name="email"
+              placeholder="Masukkan email"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+
+            <input
+              type="password"
+              id="password"
+              name="password"
+              placeholder="Masukkan password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <!-- PESAN LOGIN -->
+          <div
+            id="loginMessage"
+            class="message hidden"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <button type="submit" id="loginButton">Login ke Dashboard</button>
+        </form>
+
+        <!-- INFORMASI BACKEND -->
+        <div class="login-info">
+          <span class="status-dot"></span>
+          Backend API: 127.0.0.1:5500
+        </div>
+      </section>
+
+      <footer>CORS Testing Portal &copy; 2026</footer>
+    </main>
+
+    <!-- JAVASCRIPT LOGIN -->
+    <script src="/static/js/login.js"></script>
+  </body>
+</html>
