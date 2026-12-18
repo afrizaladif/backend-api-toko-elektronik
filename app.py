@@ -110,14 +110,15 @@ def register_page():
 # ==========================================
 # FRONTEND - HALAMAN LOGIN
 # ==========================================
+
 @app.route("/", methods=["GET"])
 def login_page():
     return render_template("login.html")
 
-
 # ==========================================
 # FRONTEND - HALAMAN DASHBOARD
 # ==========================================
+
 @app.route("/dashboard", methods=["GET"])
 def dashboard_page():
     return render_template("dashboard.html")

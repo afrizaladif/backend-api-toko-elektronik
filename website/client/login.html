@@ -7,6 +7,9 @@
     <title>Login | CORS Testing Portal</title>
 
     <link rel="stylesheet" href="/static/css/login.css" />
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
   </head>
 
   <body class="login-page">
@@ -29,6 +32,7 @@
 
         <!-- FORM LOGIN -->
         <form id="loginForm">
+          <!-- EMAIL -->
           <div class="form-group">
             <label for="email">Email</label>
 
@@ -42,17 +46,44 @@
             />
           </div>
 
+          <!-- PASSWORD -->
           <div class="form-group">
             <label for="password">Password</label>
 
-            <input
-              type="password"
-              id="password"
-              name="password"
-              placeholder="Masukkan password"
-              autocomplete="current-password"
-              required
-            />
+            <div class="password-wrapper">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Masukkan password"
+                autocomplete="current-password"
+                required
+              />
+
+              <button
+                type="button"
+                class="toggle-password"
+                id="togglePassword"
+                aria-label="Tampilkan password"
+                aria-pressed="false"
+              >
+                <svg
+                  id="eyeIcon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           <!-- PESAN LOGIN -->
@@ -78,5 +109,12 @@
 
     <!-- JAVASCRIPT LOGIN -->
     <script src="/static/js/login.js"></script>
+
+    <!-- INISIALISASI ICON -->
+    <script>
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    </script>
   </body>
 </html>
