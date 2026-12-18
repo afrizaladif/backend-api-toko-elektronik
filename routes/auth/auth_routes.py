@@ -19,7 +19,6 @@ auth_bp = Blueprint("auth", __name__)
 # =====================================
 # REGISTER USER
 # =====================================
-
 @auth_bp.route("/register", methods=["POST"])
 @limiter.limit("3 per minute")
 def register_route():
@@ -29,7 +28,6 @@ def register_route():
 # =====================================
 # LOGIN USER
 # =====================================
-
 @auth_bp.route("/login", methods=["POST"])
 @limiter.limit("5 per minute")
 def login_route():
