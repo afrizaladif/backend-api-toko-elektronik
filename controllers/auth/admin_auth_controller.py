@@ -1,40 +1,57 @@
 
 import os
+import uuid
 import jwt
 
 from datetime import datetime, timedelta, timezone
-from flask import jsonify, request
+from flask import jsonify, request, current_app
 from dotenv import load_dotenv
-from werkzeug.security import check_password_hash
 
 from db import get_connection
 from models import users
+from extension import bcrypt
 
+
+# ==========================================
+# LOAD ENVIRONMENT
+# ==========================================
 
 load_dotenv()
 
 
 # ==========================================
-# MEMBUAT JWT ADMIN
+# GENERATE JWT ADMIN
 # ==========================================
 
 def generate_admin_token(admin):
+
     secret_key = os.getenv("JWT_SECRET_KEY")
     issuer = os.getenv("JWT_ISSUER")
     audience = os.getenv("JWT_AUDIENCE")
 
-    if not secret_key:
-        raise RuntimeError("JWT_SECRET_KEY belum diatur")
+    if not secret_key or not issuer or not audience:
+        raise RuntimeError(
+            "Konfigurasi JWT belum lengkap"
+        )
 
-    waktu_sekarang = datetime.now(timezone.utc)
+    sekarang = datetime.now(timezone.utc)
 
     payload = {
-        "id_user": admin["id_user"],
-        "role": "admin",
+        # Standard JWT Claims
         "iss": issuer,
+        "sub": str(admin["id_user"]),
         "aud": audience,
-        "iat": waktu_sekarang,
-        "exp": waktu_sekarang + timedelta(hours=2)
+        "iat": int(sekarang.timestamp()),
+        "exp": int(
+            (sekarang + timedelta(hours=1)).timestamp()
+        ),
+        "jti": str(uuid.uuid4()),
+
+        # Custom JWT Claims
+        "id_user": admin["id_user"],
+        "nama": admin["nama_user"],
+        "email": admin["email"],
+        "role": admin["role"]
     }
 
     token = jwt.encode(
@@ -51,6 +68,7 @@ def generate_admin_token(admin):
 # ==========================================
 
 def admin_login():
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -62,10 +80,16 @@ def admin_login():
     email = data.get("email")
     password = data.get("password")
 
-    if not email or not password:
+    if not isinstance(email, str) or not email.strip():
         return jsonify({
             "status": "error",
-            "message": "Email dan password wajib diisi"
+            "message": "Email wajib diisi"
+        }), 400
+
+    if not isinstance(password, str) or not password:
+        return jsonify({
+            "status": "error",
+            "message": "Password wajib diisi"
         }), 400
 
     conn = None
@@ -73,11 +97,9 @@ def admin_login():
 
     try:
         conn = get_connection()
-
         cursor = conn.cursor(dictionary=True)
 
-        # Mengambil data admin berdasarkan email
-        query = """
+        cursor.execute("""
             SELECT
                 id_user,
                 nama_user,
@@ -88,22 +110,19 @@ def admin_login():
             WHERE email = %s
               AND role = 'admin'
             LIMIT 1
-        """
+        """, (email.strip().lower(),))
 
-        cursor.execute(query, (email,))
         admin = cursor.fetchone()
 
-        # Admin tidak ditemukan
         if not admin:
             return jsonify({
                 "status": "error",
                 "message": "Email atau password salah"
             }), 401
 
-        # Memeriksa password yang tersimpan dalam bentuk hash
         password_hash = admin.get("password")
 
-        if not password_hash or not check_password_hash(
+        if not password_hash or not bcrypt.check_password_hash(
             password_hash,
             password
         ):
@@ -112,27 +131,30 @@ def admin_login():
                 "message": "Email atau password salah"
             }), 401
 
-        # Membuat JWT setelah login berhasil
         token = generate_admin_token(admin)
 
         return jsonify({
             "status": "success",
-            "message": "Autentikasi admin berhasil",
-            "role": "admin",
-            "token": token,
-            "data": {
-                "id_user": admin["id_user"],
-                "nama_user": admin["nama_user"],
-                "email": admin["email"]
+            "message": "Login Admin berhasil",
+            "access_token": token,
+            "token_type": "Bearer",
+            "expires_in": 3600,
+            "user": {
+                "id": admin["id_user"],
+                "nama": admin["nama_user"],
+                "email": admin["email"],
+                "role": admin["role"]
             }
         }), 200
 
-    except Exception as error:
-        print("Error admin_login:", error)
+    except Exception:
+        current_app.logger.exception(
+            "ERROR ADMIN LOGIN"
+        )
 
         return jsonify({
             "status": "error",
-            "message": "Terjadi kesalahan saat login admin"
+            "message": "Terjadi kesalahan saat login Admin"
         }), 500
 
     finally:
@@ -148,6 +170,7 @@ def admin_login():
 # ==========================================
 
 def create_admin():
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -163,22 +186,33 @@ def create_admin():
         "no_telepon"
     ]
 
-    if not all(data.get(field) for field in required_fields):
-        return jsonify({
-            "status": "error",
-            "message": "Semua field wajib diisi"
-        }), 400
+    for field in required_fields:
 
-    # Memastikan role yang dibuat adalah admin
-    data["role"] = "admin"
+        value = data.get(field)
+
+        if not isinstance(value, str) or not value.strip():
+            return jsonify({
+                "status": "error",
+                "message": f"Field {field} wajib diisi"
+            }), 400
+
+    admin_data = {
+        "nama_user": data["nama_user"].strip(),
+        "email": data["email"].strip().lower(),
+        "password": data["password"],
+        "no_telepon": data["no_telepon"].strip()
+    }
 
     try:
-        admin_id = users.create_admin(data)
+        admin_id = users.create_admin(admin_data)
 
         return jsonify({
             "status": "success",
-            "message": "Data admin berhasil ditambahkan",
-            "id_user": admin_id
+            "message": "Admin berhasil didaftarkan",
+            "data": {
+                "id_user": admin_id,
+                "role": "admin"
+            }
         }), 201
 
     except ValueError as error:
@@ -187,10 +221,12 @@ def create_admin():
             "message": str(error)
         }), 400
 
-    except Exception as error:
-        print("Error create_admin:", error)
+    except Exception:
+        current_app.logger.exception(
+            "ERROR CREATE ADMIN"
+        )
 
         return jsonify({
             "status": "error",
-            "message": "Gagal membuat akun admin"
+            "message": "Gagal membuat akun Admin"
         }), 500

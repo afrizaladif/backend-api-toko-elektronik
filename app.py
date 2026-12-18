@@ -134,7 +134,10 @@ app.register_blueprint(
 )
 
 # Autentikasi admin
-app.register_blueprint(admin_auth_bp)
+app.register_blueprint(
+    admin_auth_bp,
+    url_prefix="/api"
+)
 
 
 # ==========================================

@@ -1,11 +1,14 @@
 from flask import Blueprint
 
+from extension import limiter
+
 from controllers.auth.admin_auth_controller import (
     admin_login,
     create_admin
 )
 
-from middleware.api_key import api_key_required
+from middleware.jwt_auth import jwt_required
+from middleware.admin_required import admin_required
 
 
 # ==========================================
@@ -24,14 +27,16 @@ admin_auth_bp = Blueprint(
 # Endpoint:
 # POST /api/admin/register
 #
-# Registrasi admin dilindungi API Key.
-# Tidak membutuhkan JWT karena admin belum login.
+# Hanya Admin yang sudah login
+# menggunakan JWT yang dapat mendaftarkan Admin baru.
 
 @admin_auth_bp.route(
-    "/api/admin/register",
+    "/admin/register",
     methods=["POST"]
 )
-@api_key_required
+@jwt_required
+@admin_required
+@limiter.limit("3 per minute")
 def register_admin():
     return create_admin()
 
@@ -41,10 +46,14 @@ def register_admin():
 # ==========================================
 # Endpoint:
 # POST /api/admin/login
+#
+# Login Admin menggunakan email dan password.
+# Menghasilkan JWT Admin.
 
 @admin_auth_bp.route(
-    "/api/admin/login",
+    "/admin/login",
     methods=["POST"]
 )
+@limiter.limit("5 per minute")
 def login_admin():
     return admin_login()

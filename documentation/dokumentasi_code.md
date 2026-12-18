@@ -1,4 +1,4 @@
-1. Rate limit login dan register
+**1. Rate limit login dan register**
 
 ```
 # REGISTER USER
@@ -14,7 +14,7 @@ def login_route():
 return login()
 ```
 
-2. Implementasi CORS
+**2. Implementasi CORS**
 
 ```
 from flask_cors import CORS
