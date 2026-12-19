@@ -4,7 +4,12 @@
 
 const API_BASE_URL = 'http://127.0.0.1:5000';
 
-const DASHBOARD_URL = '/dashboard';
+// Halaman dashboard berdasarkan role
+const DASHBOARD_URL = {
+  admin: '/dashboard',
+  customer: '/dashboard',
+};
+
 const LOGIN_URL = '/';
 
 // ======================================
@@ -23,22 +28,53 @@ if (!loginForm || !loginButton || !loginMessage) {
   console.error('Elemen login tidak ditemukan. Periksa kembali login.html.');
 } else {
   // ======================================
-  // CEK STATUS LOGIN
-  // ======================================
-
-  const existingToken = localStorage.getItem('access_token');
-
-  if (existingToken) {
-    window.location.replace(DASHBOARD_URL);
-  }
-
-  // ======================================
-  // MENAMPILKAN PESAN
+  // FUNGSI MENAMPILKAN PESAN
   // ======================================
 
   function showMessage(type, message) {
     loginMessage.className = `message ${type}`;
     loginMessage.textContent = message;
+  }
+
+  // ======================================
+  // FUNGSI REDIRECT BERDASARKAN ROLE
+  // ======================================
+
+  function redirectByRole(role) {
+    const dashboardUrl = DASHBOARD_URL[role];
+
+    if (!dashboardUrl) {
+      throw new Error('Role pengguna tidak dikenali.');
+    }
+
+    window.location.replace(dashboardUrl);
+  }
+
+  // ======================================
+  // CEK STATUS LOGIN
+  // ======================================
+
+  const existingToken = localStorage.getItem('access_token');
+  const existingUser = localStorage.getItem('user');
+
+  if (existingToken && existingUser) {
+    try {
+      const user = JSON.parse(existingUser);
+
+      if (user.role) {
+        redirectByRole(user.role);
+      } else {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('user');
+        localStorage.removeItem('user_email');
+      }
+    } catch (error) {
+      console.error('Data pengguna tidak valid:', error);
+
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('user');
+      localStorage.removeItem('user_email');
+    }
   }
 
   // ======================================
@@ -51,13 +87,19 @@ if (!loginForm || !loginButton || !loginMessage) {
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
 
-    // Validasi input
+    // ======================================
+    // VALIDASI INPUT
+    // ======================================
+
     if (!email || !password) {
       showMessage('error', 'Email dan password wajib diisi.');
       return;
     }
 
-    // Mengubah status tombol
+    // ======================================
+    // STATUS TOMBOL LOGIN
+    // ======================================
+
     loginButton.disabled = true;
     loginButton.textContent = 'Sedang login...';
 
@@ -96,7 +138,10 @@ if (!loginForm || !loginButton || !loginMessage) {
         throw new Error('Respons backend bukan JSON yang valid.');
       }
 
-      // Memeriksa status HTTP
+      // ======================================
+      // VALIDASI STATUS RESPONSE
+      // ======================================
+
       if (!response.ok) {
         throw new Error(
           data.message ||
@@ -109,25 +154,37 @@ if (!loginForm || !loginButton || !loginMessage) {
       // MENGAMBIL JWT TOKEN
       // ======================================
 
-      const token =
-        data.access_token ||
-        data.token ||
-        data.accessToken ||
-        data.data?.access_token ||
-        data.data?.token;
+      const token = data.access_token;
 
       if (!token || typeof token !== 'string') {
         throw new Error('JWT tidak ditemukan pada respons backend.');
       }
 
       // ======================================
-      // MENYIMPAN TOKEN
+      // MENGAMBIL DATA PENGGUNA
+      // ======================================
+
+      const user = data.user;
+
+      if (!user || !user.role || !user.id) {
+        throw new Error('Informasi pengguna tidak lengkap.');
+      }
+
+      // ======================================
+      // VALIDASI ROLE
+      // ======================================
+
+      if (!['admin', 'customer'].includes(user.role)) {
+        throw new Error('Role pengguna tidak dikenali.');
+      }
+
+      // ======================================
+      // MENYIMPAN TOKEN DAN DATA USER
       // ======================================
 
       localStorage.setItem('access_token', token);
 
-      // Mengambil informasi pengguna
-      const user = data.user || data.data?.user || {};
+      localStorage.setItem('user', JSON.stringify(user));
 
       localStorage.setItem('user_email', user.email || email);
 
@@ -139,8 +196,11 @@ if (!loginForm || !loginButton || !loginMessage) {
 
       loginButton.textContent = 'Login Berhasil';
 
-      // Redirect ke route Flask
-      window.location.replace(DASHBOARD_URL);
+      // ======================================
+      // REDIRECT BERDASARKAN ROLE
+      // ======================================
+
+      redirectByRole(user.role);
     } catch (error) {
       // ======================================
       // MENANGANI ERROR
@@ -154,7 +214,10 @@ if (!loginForm || !loginButton || !loginMessage) {
       );
     } finally {
       // Aktifkan kembali tombol jika masih di halaman login
-      if (!localStorage.getItem('access_token')) {
+      if (
+        !localStorage.getItem('access_token') ||
+        !localStorage.getItem('user')
+      ) {
         loginButton.disabled = false;
         loginButton.textContent = 'Login ke Dashboard';
       }
@@ -168,9 +231,11 @@ if (!loginForm || !loginButton || !loginMessage) {
 
 const passwordInput = document.getElementById('password');
 const togglePassword = document.getElementById('togglePassword');
-const eyeIcon = document.getElementById('eyeIcon');
 
-// Ikon mata terbuka
+// ======================================
+// IKON MATA TERBUKA
+// ======================================
+
 const eyeOpen = `
 <svg xmlns="http://www.w3.org/2000/svg"
      width="20" height="20"
@@ -185,7 +250,10 @@ const eyeOpen = `
 </svg>
 `;
 
-// Ikon mata tertutup
+// ======================================
+// IKON MATA TERTUTUP
+// ======================================
+
 const eyeClosed = `
 <svg xmlns="http://www.w3.org/2000/svg"
      width="20" height="20"
@@ -202,6 +270,10 @@ const eyeClosed = `
 </svg>
 `;
 
+// ======================================
+// EVENT TOGGLE PASSWORD
+// ======================================
+
 if (passwordInput && togglePassword) {
   togglePassword.addEventListener('click', function () {
     const isHidden = passwordInput.type === 'password';
@@ -212,7 +284,7 @@ if (passwordInput && togglePassword) {
     // Ganti ikon
     this.innerHTML = isHidden ? eyeClosed : eyeOpen;
 
-    // Update accessibility
+    // Accessibility
     this.setAttribute(
       'aria-label',
       isHidden ? 'Sembunyikan password' : 'Tampilkan password',

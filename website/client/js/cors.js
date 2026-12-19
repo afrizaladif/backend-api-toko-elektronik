@@ -12,15 +12,18 @@ if (!token) {
   // INFORMASI PENGGUNA
   // ======================================
 
-  const userEmail = document.getElementById('userEmail');
-  const frontendOrigin = document.getElementById('frontendOrigin');
+  const userNameElement = document.getElementById('userName');
 
-  if (userEmail) {
-    userEmail.textContent = localStorage.getItem('user_email') || 'Pengguna';
-  }
+  const storedUser = localStorage.getItem('user');
 
-  if (frontendOrigin) {
-    frontendOrigin.textContent = window.location.origin;
+  if (storedUser && userNameElement) {
+    try {
+      const user = JSON.parse(storedUser);
+
+      userNameElement.textContent = user.nama || 'Pengguna';
+    } catch (error) {
+      console.error('Gagal membaca data pengguna:', error);
+    }
   }
 
   // ======================================
