@@ -18,23 +18,6 @@ function loadUserInfo() {
     'Pengguna';
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  loadUserInfo();
-
-  const logoutButton = document.getElementById('logoutButton');
-
-  if (logoutButton) {
-    logoutButton.addEventListener('click', (event) => {
-      event.preventDefault();
-
-      const confirmation = confirm('Apakah kamu yakin ingin logout?');
-
-      if (confirmation) {
-        manualLogout();
-      }
-    });
-  }
-});
 // ======================================
 // JWT AUTO LOGOUT
 // ======================================
@@ -292,23 +275,71 @@ window.addEventListener('pageshow', () => {
 // ======================================
 // LOGOUT MANUAL
 // ======================================
+// ======================================
+// LOGOUT MANUAL DENGAN POPUP
+// ======================================
 
 document.addEventListener('DOMContentLoaded', () => {
   const logoutButton = document.getElementById('logoutButton');
 
-  if (logoutButton) {
-    logoutButton.addEventListener('click', (event) => {
-      event.preventDefault();
+  if (!logoutButton) return;
 
-      const confirmation = confirm('Apakah kamu yakin ingin logout?');
+  logoutButton.addEventListener('click', (event) => {
+    event.preventDefault();
 
-      if (confirmation) {
-        manualLogout();
+    // Cegah popup duplikat
+    if (document.getElementById('logoutConfirmModal')) return;
+
+    // Buat overlay popup
+    const overlay = document.createElement('div');
+    overlay.id = 'logoutConfirmModal';
+    overlay.className = 'logout-modal';
+
+    overlay.innerHTML = `
+      <div class="logout-modal-content">
+        <h2>Konfirmasi Logout</h2>
+        <p>Apakah kamu yakin ingin keluar dari akun ini?</p>
+        <div class="logout-modal-actions">
+          <button type="button" id="cancelLogout">
+            Batal
+          </button>
+          <button type="button" id="confirmLogout">
+            Ya, Logout
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    // Tombol Batal
+    document.getElementById('cancelLogout').addEventListener('click', () => {
+      overlay.remove();
+    });
+
+    // Tombol Konfirmasi Logout
+    document.getElementById('confirmLogout').addEventListener('click', () => {
+      manualLogout();
+    });
+
+    // Tutup ketika klik area luar popup
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) {
+        overlay.remove();
       }
     });
-  }
-});
 
+    // Tutup menggunakan Escape
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        overlay.remove();
+        document.removeEventListener('keydown', handleEscape);
+      }
+    };
+
+    document.addEventListener('keydown', handleEscape);
+  });
+});
 // ======================================
 // CEK PERUBAHAN SESI DARI TAB LAIN
 // ======================================
