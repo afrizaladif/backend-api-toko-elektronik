@@ -1,4 +1,41 @@
 // ======================================
+// MENAMPILKAN INFORMASI PENGGUNA
+// ======================================
+
+function loadUserInfo() {
+  const userNameElement = document.getElementById('userName');
+
+  if (!userNameElement) return;
+
+  const userData = JSON.parse(localStorage.getItem('user') || '{}');
+
+  userNameElement.textContent =
+    userData.username ||
+    userData.nama ||
+    userData.name ||
+    userData.email ||
+    localStorage.getItem('user_email') ||
+    'Pengguna';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadUserInfo();
+
+  const logoutButton = document.getElementById('logoutButton');
+
+  if (logoutButton) {
+    logoutButton.addEventListener('click', (event) => {
+      event.preventDefault();
+
+      const confirmation = confirm('Apakah kamu yakin ingin logout?');
+
+      if (confirmation) {
+        manualLogout();
+      }
+    });
+  }
+});
+// ======================================
 // JWT AUTO LOGOUT
 // ======================================
 
@@ -11,6 +48,33 @@ let isLoggingOut = false;
 // MENGHAPUS SESI
 // ======================================
 
+function clearUserSession() {
+  localStorage.removeItem('access_token');
+  localStorage.removeItem('user');
+  localStorage.removeItem('user_email');
+
+  sessionStorage.removeItem('access_token');
+}
+
+// ======================================
+// LOGOUT MANUAL
+// ======================================
+
+function manualLogout() {
+  if (jwtLogoutTimer) {
+    clearTimeout(jwtLogoutTimer);
+    jwtLogoutTimer = null;
+  }
+
+  clearUserSession();
+
+  window.location.replace(SESSION_LOGIN_URL);
+}
+
+// ======================================
+// POPUP SESSION EXPIRED
+// ======================================
+
 function logoutExpiredSession(message) {
   if (isLoggingOut) return;
 
@@ -21,48 +85,56 @@ function logoutExpiredSession(message) {
     jwtLogoutTimer = null;
   }
 
-  // Hapus seluruh sesi pengguna
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('user');
-  localStorage.removeItem('user_email');
+  clearUserSession();
 
-  // Buat popup
-  const overlay = document.createElement('div');
+  // Cegah popup duplikat
+  let overlay = document.getElementById('sessionExpiredModal');
 
-  overlay.id = 'sessionExpiredModal';
+  if (!overlay) {
+    overlay = document.createElement('div');
 
-  overlay.innerHTML = `
-    <div class="session-modal">
-      <div class="session-icon">
-        <i class="fa-solid fa-clock"></i>
-      </div>
+    overlay.id = 'sessionExpiredModal';
 
-      <h2>Sesi Login Berakhir</h2>
+    overlay.innerHTML = `
+            <div class="session-modal">
+                <h2>Sesi Login Berakhir</h2>
+                <p id="sessionExpiredMessage"></p>
+                <div class="session-security">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Keamanan akun tetap terlindungi.</span>
+                </div>
+                <button type="button" id="sessionLoginButton">
+                    Login Kembali
+                </button>
+            </div>
+        `;
 
-      <p>
-        ${message || 'Masa berlaku sesi login kamu telah habis.'}
-        Silakan login kembali untuk melanjutkan aktivitas.
-      </p>
+    document.body.appendChild(overlay);
+  }
 
-      <div class="session-security">
-        <i class="fa-solid fa-shield-halved"></i>
-        <span>Keamanan akun tetap terlindungi.</span>
-      </div>
+  const messageElement = document.getElementById('sessionExpiredMessage');
 
-      <button id="sessionLoginButton">
-        Login Kembali
-      </button>
-    </div>
-  `;
+  if (messageElement) {
+    messageElement.textContent =
+      message ||
+      'Masa berlaku sesi login kamu telah habis. Silakan login kembali.';
+  }
 
-  document.body.appendChild(overlay);
+  overlay.hidden = false;
 
-  // Arahkan ke login setelah tombol ditekan
-  document
-    .getElementById('sessionLoginButton')
-    .addEventListener('click', () => {
-      window.location.replace('/');
-    });
+  document.body.style.overflow = 'hidden';
+
+  const loginButton = document.getElementById('sessionLoginButton');
+
+  if (loginButton) {
+    loginButton.addEventListener(
+      'click',
+      () => {
+        window.location.replace(SESSION_LOGIN_URL);
+      },
+      { once: true },
+    );
+  }
 }
 
 // ======================================
@@ -90,6 +162,7 @@ function readJwtPayload(token) {
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch (error) {
     console.error('Gagal membaca JWT:', error);
+
     return null;
   }
 }
@@ -99,10 +172,13 @@ function readJwtPayload(token) {
 // ======================================
 
 function validateCurrentSession() {
+  if (isLoggingOut) return false;
+
   const token = localStorage.getItem('access_token');
 
   if (!token) {
     logoutExpiredSession('Sesi login tidak ditemukan. Silakan login kembali.');
+
     return false;
   }
 
@@ -110,13 +186,15 @@ function validateCurrentSession() {
 
   if (!payload || typeof payload.exp !== 'number') {
     logoutExpiredSession('Token tidak valid. Silakan login kembali.');
+
     return false;
   }
 
   const expirationTime = payload.exp * 1000;
 
   if (Date.now() >= expirationTime) {
-    logoutExpiredSession();
+    logoutExpiredSession('Masa berlaku sesi login kamu telah habis.');
+
     return false;
   }
 
@@ -128,10 +206,13 @@ function validateCurrentSession() {
 // ======================================
 
 function scheduleJwtLogout() {
+  if (isLoggingOut) return;
+
   const token = localStorage.getItem('access_token');
 
   if (!token) {
     logoutExpiredSession();
+
     return;
   }
 
@@ -139,6 +220,7 @@ function scheduleJwtLogout() {
 
   if (!payload || typeof payload.exp !== 'number') {
     logoutExpiredSession('Token tidak valid. Silakan login kembali.');
+
     return;
   }
 
@@ -146,6 +228,7 @@ function scheduleJwtLogout() {
 
   if (remainingTime <= 0) {
     logoutExpiredSession();
+
     return;
   }
 
@@ -153,8 +236,7 @@ function scheduleJwtLogout() {
     clearTimeout(jwtLogoutTimer);
   }
 
-  // setTimeout memiliki batas maksimum sekitar 24,8 hari.
-  // Jika token lebih lama, jadwalkan pemeriksaan bertahap.
+  // Batas maksimum setTimeout sekitar 24,8 hari
   const timeout = Math.min(remainingTime, 2147483647);
 
   jwtLogoutTimer = setTimeout(() => {
@@ -182,10 +264,8 @@ if (validateCurrentSession()) {
 // ======================================
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    if (validateCurrentSession()) {
-      scheduleJwtLogout();
-    }
+  if (!document.hidden && validateCurrentSession()) {
+    scheduleJwtLogout();
   }
 });
 
@@ -217,8 +297,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const logoutButton = document.getElementById('logoutButton');
 
   if (logoutButton) {
-    logoutButton.addEventListener('click', () => {
-      logoutExpiredSession('Kamu berhasil logout.');
+    logoutButton.addEventListener('click', (event) => {
+      event.preventDefault();
+
+      const confirmation = confirm('Apakah kamu yakin ingin logout?');
+
+      if (confirmation) {
+        manualLogout();
+      }
     });
   }
 });
@@ -231,6 +317,10 @@ window.addEventListener('storage', (event) => {
   if (event.key === 'access_token' || event.key === 'user') {
     if (!localStorage.getItem('access_token')) {
       logoutExpiredSession('Sesi login telah berakhir. Silakan login kembali.');
+    } else if (validateCurrentSession()) {
+      scheduleJwtLogout();
     }
   }
 });
+
+console.log('JWT Auto Logout berhasil diinisialisasi.');
