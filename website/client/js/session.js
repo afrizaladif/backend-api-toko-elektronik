@@ -7,16 +7,40 @@ function loadUserInfo() {
 
   if (!userNameElement) return;
 
-  const userData = JSON.parse(localStorage.getItem('user') || '{}');
+  try {
+    const storedUser = localStorage.getItem('user');
 
-  userNameElement.textContent =
-    userData.username ||
-    userData.nama ||
-    userData.name ||
-    userData.email ||
-    localStorage.getItem('user_email') ||
-    'Pengguna';
+    if (!storedUser) {
+      userNameElement.textContent = 'Pengguna';
+      console.warn('Data pengguna belum tersimpan.');
+      return;
+    }
+
+    const userData = JSON.parse(storedUser);
+
+    // Mengantisipasi struktur response bertingkat
+    const user = userData.user || userData.data || userData;
+
+    const namaPengguna =
+      user.username ||
+      user.nama ||
+      user.nama_user ||
+      user.nama_lengkap ||
+      user.name ||
+      user.email ||
+      localStorage.getItem('user_email');
+
+    userNameElement.textContent = namaPengguna || 'Pengguna';
+
+    console.log('Informasi pengguna:', user);
+  } catch (error) {
+    console.error('Gagal membaca data pengguna:', error);
+    userNameElement.textContent = 'Pengguna';
+  }
 }
+document.addEventListener('DOMContentLoaded', function () {
+  loadUserInfo();
+});
 
 // ======================================
 // JWT AUTO LOGOUT

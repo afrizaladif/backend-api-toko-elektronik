@@ -6,6 +6,14 @@
 
     <title>Dashboard | CORS Testing Portal</title>
 
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/static/css/dashboard.css" />
   </head>
 
@@ -13,8 +21,11 @@
     <!-- NAVBAR -->
     <header class="topbar">
       <div class="topbar-brand">
-        <div class="brand-icon">C</div>
-        <span>CORS TESTING PORTAL</span>
+        <a href="#" class="brand" aria-label="ElectroShop Home">
+          <span class="brand-icon">E</span>
+
+          <span> Electro<span class="brand-highlight">Center.</span> </span>
+        </a>
       </div>
 
       <div class="user-menu">
@@ -154,7 +165,7 @@
             </div>
 
             <button type="submit" id="testButton" class="primary-button">
-              <span>Mulai Pengujian CORS</span>
+              <span>Kirim Request</span>
               <span class="button-arrow">→</span>
             </button>
           </div>
