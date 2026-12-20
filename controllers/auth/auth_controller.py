@@ -2,18 +2,13 @@
 import os
 import uuid
 import jwt
-
 from datetime import datetime, timedelta, timezone
-
 from flask import request, jsonify, current_app
 from dotenv import load_dotenv
-
 from extension import bcrypt
 from models import users
 
-
 load_dotenv()
-
 
 # =====================================
 # REGISTER USER

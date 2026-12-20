@@ -103,9 +103,6 @@ app.register_blueprint(merk_bp)
 app.register_blueprint(kategori_bp)
 app.register_blueprint(activity_log_bp)
 
-@app.route("/register", methods=["GET"])
-def register_page():
-    return render_template("register.html")
 
 # ==========================================
 # FRONTEND - HALAMAN LOGIN
@@ -114,6 +111,10 @@ def register_page():
 @app.route("/", methods=["GET"])
 def login_page():
     return render_template("login.html")
+
+@app.route("/register")
+def register_page():
+    return render_template("register.html")
 
 # ==========================================
 # FRONTEND - HALAMAN DASHBOARD
@@ -229,13 +230,28 @@ def not_found(error):
 # PENANGANAN ERROR 429
 # ==========================================
 @app.errorhandler(429)
-def ratelimit_handler(error):
+def handle_rate_limit(error):
+
+    response = error.get_response()
+
+    retry_after = response.headers.get(
+        "Retry-After",
+        "60"
+    )
+
+    try:
+        retry_after = int(retry_after)
+    except (ValueError, TypeError):
+        retry_after = 60
+
     return jsonify({
         "status": "error",
         "code": 429,
         "message": "Terlalu banyak percobaan request.",
-        "detail": "Silakan coba kembali setelah beberapa saat."
-    }), 429
+        "retry_after": retry_after
+    }), 429, {
+        "Retry-After": str(retry_after)
+    }
 
 
 # ==========================================

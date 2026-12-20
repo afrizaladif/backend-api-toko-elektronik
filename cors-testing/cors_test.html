@@ -4,79 +4,299 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>CORS Testing Dashboard</title>
+    <title>ElectroShop | API Testing Client</title>
 
-    <link rel="stylesheet" href="style.css" />
+    <!-- CSS -->
+    <link rel="stylesheet" href="./style.css" />
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
+
   <body>
+    <!-- =====================================
+         NAVBAR
+    ====================================== -->
+
+    <header class="navbar">
+      <div class="nav-container">
+        <a href="#" class="brand" aria-label="ElectroShop Home">
+          <span class="brand-icon">E</span>
+
+          <span> Electro<span class="brand-highlight">Shop.</span> </span>
+        </a>
+
+        <div class="nav-label">External API Client</div>
+      </div>
+    </header>
+
+    <!-- =====================================
+         MAIN CONTENT
+    ====================================== -->
+
     <main class="container">
-      <header class="header">
-        <div class="logo">CORS TEST</div>
-        <h1>CORS Testing Dashboard</h1>
-        <p>Pengujian Cross-Origin Resource Sharing pada Backend API</p>
-      </header>
+      <!-- =====================================
+             PAGE HEADING
+        ====================================== -->
 
-      <section class="card">
-        <h2>Konfigurasi Pengujian</h2>
+      <section class="page-heading">
+        <span class="eyebrow"> DEVELOPER TOOLS </span>
 
-        <div class="form-group">
-          <label for="endpoint">API Endpoint</label>
-          <input
-            type="url"
-            id="endpoint"
-            placeholder="http://127.0.0.1:5000/api/produk"
-            value="http://127.0.0.1:5000/api/produk"
-          />
+        <h1>API Testing Client</h1>
+
+        <p>
+          Pengujian komunikasi antara frontend eksternal dan backend ElectroShop
+          menggunakan HTTP Method.
+        </p>
+      </section>
+
+      <!-- =====================================
+             API CONNECTION
+        ====================================== -->
+
+      <section class="connection-section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow"> API CONNECTION </span>
+
+            <h2>Backend Connection</h2>
+          </div>
+
+          <span class="origin-badge"> External Origin </span>
         </div>
 
-        <div class="form-group">
-          <label for="token">JWT Token (Opsional)</label>
+        <!-- Connection Information -->
+
+        <div class="connection-card">
+          <div class="connection-info">
+            <span class="info-label"> API Endpoint </span>
+
+            <strong id="apiEndpoint"> http://127.0.0.1:5000/api/produk </strong>
+
+            <span class="info-label origin-label"> Frontend Origin </span>
+
+            <strong id="frontendOrigin"> Memuat origin... </strong>
+          </div>
+
+          <!-- Connection Status -->
+
+          <div class="connection-status">
+            <span class="status-dot" id="statusDot"></span>
+
+            <span id="connectionStatus" role="status" aria-live="polite">
+              Belum melakukan request
+            </span>
+          </div>
+        </div>
+
+        <!-- =====================================
+                 HTTP METHOD CARD
+            ====================================== -->
+
+        <div class="method-card">
+          <div class="method-heading">
+            <div>
+              <span class="eyebrow"> REQUEST CONFIGURATION </span>
+
+              <h2>HTTP Method</h2>
+
+              <p>Pilih metode HTTP untuk melakukan pengujian API.</p>
+            </div>
+          </div>
+
+          <!-- HTTP METHOD -->
+
+          <div class="method-form">
+            <div class="method-select-group">
+              <label for="httpMethod"> HTTP Method </label>
+
+              <select id="httpMethod">
+                <option value="GET">GET</option>
+
+                <option value="POST">POST</option>
+
+                <option value="PUT">PUT</option>
+
+                <option value="PATCH">PATCH</option>
+
+                <option value="DELETE">DELETE</option>
+              </select>
+            </div>
+
+            <div class="method-button-group">
+              <button type="button" id="sendRequestBtn" class="send-btn">
+                Kirim Request →
+              </button>
+            </div>
+          </div>
+
+          <!-- PRODUCT ID -->
+
+          <div class="method-extra hidden" id="productIdGroup">
+            <label for="productId"> ID Produk </label>
+
+            <input type="text" id="productId" placeholder="Contoh: PRD001" />
+          </div>
+
+          <!-- REQUEST BODY -->
+
+          <div class="method-extra hidden" id="requestBodyGroup">
+            <label for="requestBody"> Request Body (JSON) </label>
+
+            <textarea
+              id="requestBody"
+              spellcheck="false"
+              placeholder='{
+    "nama_produk": "Laptop",
+    "harga_jual": 8500000
+}'
+            ></textarea>
+
+            <small>
+              Masukkan data JSON sesuai field yang diterima backend.
+            </small>
+          </div>
+        </div>
+
+        <!-- =====================================
+                 JWT TOKEN
+            ====================================== -->
+
+        <div class="token-section">
+          <label for="jwtToken">
+            JWT Access Token
+
+            <span>(Opsional)</span>
+          </label>
+
           <input
             type="password"
-            id="token"
-            placeholder="Masukkan JWT token jika diperlukan"
+            id="jwtToken"
+            placeholder="Masukkan access token jika endpoint membutuhkan autentikasi"
+            autocomplete="off"
           />
+
           <small>
-            Kosongkan jika endpoint tidak membutuhkan autentikasi.
+            Token digunakan sebagai Authorization: Bearer. Penggunaan header
+            Authorization juga dapat memicu CORS preflight.
           </small>
         </div>
-
-        <button type="button" id="testButton">Mulai Pengujian CORS</button>
       </section>
 
-      <section class="card">
-        <h2>Hasil Pengujian</h2>
+      <!-- =====================================
+             PRODUCT SECTION
+        ====================================== -->
 
-        <div id="result" class="result neutral">
-          <strong>Belum ada pengujian</strong>
-          <p>Klik tombol untuk mulai menguji CORS.</p>
+      <section class="products-section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow"> OUR COLLECTION </span>
+
+            <h2>Daftar Produk</h2>
+
+            <p class="section-description">
+              Data produk yang berhasil diperoleh dari backend API.
+            </p>
+          </div>
+
+          <span class="product-count" id="productCount"> 0 Produk </span>
         </div>
 
-        <div class="metadata">
-          <div>
-            <span>HTTP Status</span>
-            <strong id="httpStatus">-</strong>
-          </div>
+        <!-- Product Container -->
 
-          <div>
-            <span>Waktu Respons</span>
-            <strong id="responseTime">-</strong>
-          </div>
+        <div id="productContainer" class="product-grid" aria-live="polite">
+          <div class="empty-state">
+            <div class="empty-icon">▦</div>
 
-          <div>
-            <span>Origin Website</span>
-            <strong id="origin">-</strong>
+            <h3>Belum Ada Data Produk</h3>
+
+            <p>
+              Pilih GET pada HTTP Method dan klik Kirim Request untuk mengambil
+              data produk.
+            </p>
           </div>
         </div>
-
-        <h3>Response Body</h3>
-
-        <pre id="response">Belum ada respons.</pre>
       </section>
 
-      <footer>CORS Testing Dashboard | Backend API Project</footer>
+      <!-- =====================================
+             RESPONSE MONITOR
+        ====================================== -->
+
+      <section class="response-section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow"> REQUEST MONITOR </span>
+
+            <h2>Response Details</h2>
+          </div>
+
+          <span class="response-label"> Live Response </span>
+        </div>
+
+        <!-- Response Metadata -->
+
+        <div class="response-meta">
+          <div>
+            <span>HTTP Method</span>
+
+            <strong id="responseMethod"> - </strong>
+          </div>
+
+          <div>
+            <span>Response Time</span>
+
+            <strong id="responseTime"> - </strong>
+          </div>
+        </div>
+
+        <!-- API Response -->
+
+        <div class="response-card">
+          <div class="response-top">
+            <span> API Response </span>
+
+            <span id="httpStatus"> Menunggu request </span>
+
+            <button type="button" id="copyResponseBtn" class="copy-btn">
+              Salin Response
+            </button>
+          </div>
+
+          <pre id="responseOutput">Belum ada response dari server.</pre>
+        </div>
+
+        <!-- CORS Information -->
+
+        <div class="notice">
+          <strong> Catatan Pengujian CORS </strong>
+
+          <p>
+            Frontend berjalan pada port 5001 dan backend API berjalan pada port
+            5000. Keduanya merupakan origin berbeda sehingga browser menerapkan
+            kebijakan CORS. Request tertentu dapat memicu preflight OPTIONS.
+          </p>
+        </div>
+      </section>
     </main>
 
-    <script src="script.js"></script>
+    <!-- =====================================
+         FOOTER
+    ====================================== -->
+
+    <footer>
+      <p>© 2026 ElectroShop Client · External API Testing</p>
+    </footer>
+
+    <!-- =====================================
+         JAVASCRIPT
+    ====================================== -->
+
+    <script src="./script.js"></script>
   </body>
 </html>

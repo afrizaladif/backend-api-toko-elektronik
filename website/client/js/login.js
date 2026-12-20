@@ -4,7 +4,6 @@
 
 const API_BASE_URL = 'http://127.0.0.1:5000';
 
-// Halaman dashboard berdasarkan role
 const DASHBOARD_URL = {
   admin: '/dashboard',
   customer: '/dashboard',
@@ -21,61 +20,131 @@ const loginButton = document.getElementById('loginButton');
 const loginMessage = document.getElementById('loginMessage');
 
 // ======================================
-// VALIDASI ELEMEN HALAMAN
+// MENGHAPUS DATA SESI
+// ======================================
+
+function clearSession() {
+  localStorage.removeItem('access_token');
+  localStorage.removeItem('user');
+  localStorage.removeItem('user_email');
+}
+
+// ======================================
+// MEMBACA PAYLOAD JWT
+// ======================================
+
+function decodeJwtPayload(token) {
+  try {
+    const parts = token.split('.');
+
+    if (parts.length !== 3) {
+      return null;
+    }
+
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+
+    const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+
+    const binary = atob(paddedBase64);
+
+    const bytes = Uint8Array.from(binary, (character) =>
+      character.charCodeAt(0),
+    );
+
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (error) {
+    console.error('Gagal membaca JWT:', error);
+    return null;
+  }
+}
+
+// ======================================
+// MEMERIKSA JWT EXPIRED
+// ======================================
+
+function isTokenValid(token) {
+  if (!token || typeof token !== 'string') {
+    return false;
+  }
+
+  const payload = decodeJwtPayload(token);
+
+  if (!payload || typeof payload.exp !== 'number') {
+    return false;
+  }
+
+  return payload.exp * 1000 > Date.now();
+}
+
+// ======================================
+// MENAMPILKAN PESAN
+// ======================================
+
+function showMessage(type, message) {
+  if (!loginMessage) return;
+
+  loginMessage.className = `message ${type}`;
+  loginMessage.textContent = message;
+}
+
+// ======================================
+// REDIRECT BERDASARKAN ROLE
+// ======================================
+
+function redirectByRole(role) {
+  const dashboardUrl = DASHBOARD_URL[role];
+
+  if (!dashboardUrl) {
+    throw new Error('Role pengguna tidak dikenali.');
+  }
+
+  window.location.replace(dashboardUrl);
+}
+
+// ======================================
+// CEK SESI KETIKA LOGIN PAGE DIBUKA
+// ======================================
+
+function checkExistingSession() {
+  const token = localStorage.getItem('access_token');
+  const storedUser = localStorage.getItem('user');
+
+  if (!token && !storedUser) {
+    return;
+  }
+
+  if (!token || !storedUser) {
+    clearSession();
+    return;
+  }
+
+  try {
+    const user = JSON.parse(storedUser);
+
+    if (
+      !isTokenValid(token) ||
+      !user ||
+      !['admin', 'customer'].includes(user.role)
+    ) {
+      clearSession();
+      return;
+    }
+
+    redirectByRole(user.role);
+  } catch (error) {
+    console.error('Sesi tidak valid:', error);
+    clearSession();
+  }
+}
+
+// ======================================
+// VALIDASI ELEMEN LOGIN
 // ======================================
 
 if (!loginForm || !loginButton || !loginMessage) {
-  console.error('Elemen login tidak ditemukan. Periksa kembali login.html.');
+  console.error('Elemen login tidak ditemukan. Periksa login.html.');
 } else {
-  // ======================================
-  // FUNGSI MENAMPILKAN PESAN
-  // ======================================
-
-  function showMessage(type, message) {
-    loginMessage.className = `message ${type}`;
-    loginMessage.textContent = message;
-  }
-
-  // ======================================
-  // FUNGSI REDIRECT BERDASARKAN ROLE
-  // ======================================
-
-  function redirectByRole(role) {
-    const dashboardUrl = DASHBOARD_URL[role];
-
-    if (!dashboardUrl) {
-      throw new Error('Role pengguna tidak dikenali.');
-    }
-
-    window.location.replace(dashboardUrl);
-  }
-
-  // ======================================
-  // CEK STATUS LOGIN
-  // ======================================
-
-  const existingToken = localStorage.getItem('access_token');
-  const existingUser = localStorage.getItem('user');
-
-  if (existingToken && existingUser) {
-    try {
-      const user = JSON.parse(existingUser);
-
-      if (user.role) {
-        redirectByRole(user.role);
-      } else {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('user_email');
-      }
-    } catch (error) {
-      console.error('Data pengguna tidak valid:', error);
-
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('user');
-      localStorage.removeItem('user_email');
-    }
-  }
+  checkExistingSession();
 
   // ======================================
   // PROSES LOGIN
@@ -84,32 +153,26 @@ if (!loginForm || !loginButton || !loginMessage) {
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const email = document.getElementById('email').value.trim();
-    const password = document.getElementById('password').value;
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
 
-    // ======================================
-    // VALIDASI INPUT
-    // ======================================
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
 
     if (!email || !password) {
       showMessage('error', 'Email dan password wajib diisi.');
       return;
     }
 
-    // ======================================
-    // STATUS TOMBOL LOGIN
-    // ======================================
-
     loginButton.disabled = true;
     loginButton.textContent = 'Sedang login...';
 
     loginMessage.className = 'message hidden';
 
-    try {
-      // ======================================
-      // REQUEST LOGIN KE BACKEND
-      // ======================================
+    // Hapus sesi lama sebelum login baru
+    clearSession();
 
+    try {
       const response = await fetch(`${API_BASE_URL}/api/login`, {
         method: 'POST',
 
@@ -119,14 +182,10 @@ if (!loginForm || !loginButton || !loginMessage) {
         },
 
         body: JSON.stringify({
-          email: email,
-          password: password,
+          email,
+          password,
         }),
       });
-
-      // ======================================
-      // MEMBACA RESPONS BACKEND
-      // ======================================
 
       const responseText = await response.text();
 
@@ -138,8 +197,28 @@ if (!loginForm || !loginButton || !loginMessage) {
         throw new Error('Respons backend bukan JSON yang valid.');
       }
 
+      if (response.status === 429) {
+        const retryAfter = Number(
+          data.retry_after || response.headers.get('Retry-After') || 60,
+        );
+
+        let waktuTunggu;
+
+        if (retryAfter < 60) {
+          waktuTunggu = `${retryAfter} detik`;
+        } else {
+          const menit = Math.ceil(retryAfter / 60);
+
+          waktuTunggu = `${menit} menit`;
+        }
+
+        throw new Error(
+          `Terlalu banyak percobaan login. Silakan coba kembali dalam ${waktuTunggu}.`,
+        );
+      }
+
       // ======================================
-      // VALIDASI STATUS RESPONSE
+      // MENANGANI ERROR LAINNYA
       // ======================================
 
       if (!response.ok) {
@@ -151,7 +230,7 @@ if (!loginForm || !loginButton || !loginMessage) {
       }
 
       // ======================================
-      // MENGAMBIL JWT TOKEN
+      // VALIDASI TOKEN
       // ======================================
 
       const token = data.access_token;
@@ -160,32 +239,30 @@ if (!loginForm || !loginButton || !loginMessage) {
         throw new Error('JWT tidak ditemukan pada respons backend.');
       }
 
+      if (!isTokenValid(token)) {
+        throw new Error('Token tidak valid atau sudah kedaluwarsa.');
+      }
+
       // ======================================
-      // MENGAMBIL DATA PENGGUNA
+      // VALIDASI DATA USER
       // ======================================
 
       const user = data.user;
 
-      if (!user || !user.role || !user.id) {
+      if (!user || !user.role || !(user.id || user.id_user)) {
         throw new Error('Informasi pengguna tidak lengkap.');
       }
-
-      // ======================================
-      // VALIDASI ROLE
-      // ======================================
 
       if (!['admin', 'customer'].includes(user.role)) {
         throw new Error('Role pengguna tidak dikenali.');
       }
 
       // ======================================
-      // MENYIMPAN TOKEN DAN DATA USER
+      // SIMPAN SESI
       // ======================================
 
       localStorage.setItem('access_token', token);
-
       localStorage.setItem('user', JSON.stringify(user));
-
       localStorage.setItem('user_email', user.email || email);
 
       // ======================================
@@ -196,28 +273,18 @@ if (!loginForm || !loginButton || !loginMessage) {
 
       loginButton.textContent = 'Login Berhasil';
 
-      // ======================================
-      // REDIRECT BERDASARKAN ROLE
-      // ======================================
-
       redirectByRole(user.role);
     } catch (error) {
-      // ======================================
-      // MENANGANI ERROR
-      // ======================================
-
       console.error('Login Error:', error);
+
+      clearSession();
 
       showMessage(
         'error',
         error.message || 'Terjadi kesalahan saat menghubungi backend.',
       );
     } finally {
-      // Aktifkan kembali tombol jika masih di halaman login
-      if (
-        !localStorage.getItem('access_token') ||
-        !localStorage.getItem('user')
-      ) {
+      if (!localStorage.getItem('access_token')) {
         loginButton.disabled = false;
         loginButton.textContent = 'Login ke Dashboard';
       }
@@ -265,8 +332,7 @@ const eyeClosed = `
      stroke-linejoin="round">
   <path d="m3 3 18 18"/>
   <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
-  <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.5 15.5 0 0 1-3 3.8"/>
-  <path d="M6.2 6.2A16 16 0 0 0 2 12s3.6 7 10 7c1.4 0 2.7-.3 3.8-.8"/>
+  <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7s-3.6 7-10 7c-1.4 0-2.7-.3-3.8-.8"/>
 </svg>
 `;
 
@@ -278,13 +344,10 @@ if (passwordInput && togglePassword) {
   togglePassword.addEventListener('click', function () {
     const isHidden = passwordInput.type === 'password';
 
-    // Ubah tipe input
     passwordInput.type = isHidden ? 'text' : 'password';
 
-    // Ganti ikon
     this.innerHTML = isHidden ? eyeClosed : eyeOpen;
 
-    // Accessibility
     this.setAttribute(
       'aria-label',
       isHidden ? 'Sembunyikan password' : 'Tampilkan password',

@@ -3,44 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f1f5ff" />
 
     <title>Login | CORS Testing Portal</title>
 
-    <link rel="stylesheet" href="/static/css/login.css" />
+    <!-- GOOGLE FONTS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="/static/css/login.css" />
   </head>
 
   <body class="login-page">
     <main class="login-container">
       <!-- BRAND -->
-      <div class="brand">
+      <header class="brand">
         <div class="brand-icon">C</div>
-        <span>CORS TESTING PORTAL</span>
-      </div>
+
+        <div class="brand-text">
+          <span>CORS TESTING</span>
+          <span>PORTAL</span>
+        </div>
+      </header>
 
       <!-- LOGIN CARD -->
       <section class="login-card">
+        <!-- LOGIN HEADING -->
         <div class="login-heading">
-          <span class="eyebrow">WELCOME BACK</span>
+          <div class="eyebrow">
+            <span class="eyebrow-line"></span>
+            WELCOME BACK
+          </div>
 
           <h1>Login</h1>
 
-          <p>Masuk untuk mengakses dashboard pengujian CORS API.</p>
+          <p>
+            Selamat datang kembali! Masuk untuk mengakses dashboard CORS Testing
+            Portal.
+          </p>
         </div>
 
         <!-- FORM LOGIN -->
         <form id="loginForm">
           <!-- EMAIL -->
           <div class="form-group">
-            <label for="email">Email</label>
+            <label for="email"> Email </label>
 
             <input
               type="email"
               id="email"
               name="email"
-              placeholder="Masukkan email"
+              placeholder="Masukkan alamat email"
               autocomplete="username"
               required
             />
@@ -48,7 +67,7 @@
 
           <!-- PASSWORD -->
           <div class="form-group">
-            <label for="password">Password</label>
+            <label for="password"> Password </label>
 
             <div class="password-wrapper">
               <input
@@ -60,6 +79,7 @@
                 required
               />
 
+              <!-- TOGGLE PASSWORD -->
               <button
                 type="button"
                 class="toggle-password"
@@ -70,8 +90,6 @@
                 <svg
                   id="eyeIcon"
                   xmlns="http://www.w3.org/2000/svg"
-                  width="20"
-                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -94,27 +112,45 @@
             aria-live="polite"
           ></div>
 
-          <button type="submit" id="loginButton">Login ke Dashboard</button>
-        </form>
+          <!-- LOGIN BUTTON -->
+          <button type="submit" id="loginButton" class="login-button">
+            <span>Login ke Dashboard</span>
 
-        <!-- INFORMASI BACKEND -->
-        <div class="login-info">
-          <span class="status-dot"></span>
-          Backend API: 127.0.0.1:5000
-        </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </button>
+
+          <!-- DIVIDER -->
+          <div class="form-divider">
+            <span>ATAU</span>
+          </div>
+
+          <!-- REGISTER -->
+          <div class="register-section">
+            <span>Belum memiliki akun?</span>
+
+            <a href="/register"> Daftar sekarang </a>
+          </div>
+        </form>
       </section>
 
-      <footer>CORS Testing Portal &copy; 2026</footer>
+      <!-- FOOTER -->
+      <footer class="login-footer">
+        &copy; 2026 CORS Testing Portal. All rights reserved.
+      </footer>
     </main>
 
-    <!-- JAVASCRIPT LOGIN -->
+    <!-- JAVASCRIPT -->
     <script src="/static/js/login.js"></script>
-
-    <!-- INISIALISASI ICON -->
-    <script>
-      if (window.lucide) {
-        lucide.createIcons();
-      }
-    </script>
   </body>
 </html>

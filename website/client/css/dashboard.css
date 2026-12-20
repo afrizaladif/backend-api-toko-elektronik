@@ -351,3 +351,133 @@ pre {
     padding: 20px;
   }
 }
+
+/* ======================================
+   POPUP SESSION EXPIRED
+====================================== */
+
+#sessionExpiredModal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(5px);
+
+  animation: sessionFadeIn 0.25s ease;
+}
+
+.session-modal {
+  width: 100%;
+  max-width: 400px;
+
+  padding: 35px 30px;
+
+  background: #ffffff;
+  border-radius: 20px;
+
+  text-align: center;
+
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+
+  animation: sessionSlideUp 0.3s ease;
+}
+
+.session-icon {
+  width: 70px;
+  height: 70px;
+
+  margin: 0 auto 20px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: #fff0e7;
+  color: #e58b37;
+
+  font-size: 30px;
+}
+
+.session-modal h2 {
+  margin-bottom: 12px;
+
+  color: #172b4d;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.session-modal p {
+  margin-bottom: 22px;
+
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.session-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  padding: 12px;
+
+  margin-bottom: 22px;
+
+  border-radius: 10px;
+  background: #f1f5f9;
+
+  color: #64748b;
+  font-size: 12px;
+}
+
+.session-modal button {
+  width: 100%;
+
+  padding: 13px;
+
+  border: none;
+  border-radius: 10px;
+
+  background: #2563eb;
+  color: #ffffff;
+
+  font-size: 15px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.session-modal button:hover {
+  background: #1d4ed8;
+}
+
+@keyframes sessionFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sessionSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
