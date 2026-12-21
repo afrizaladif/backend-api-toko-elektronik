@@ -5,7 +5,8 @@ from db import get_connection
 # ==========================================
 # IMPORT EXTENSIONS
 # ==========================================
-from extension import limiter, bcrypt
+from extension import limiter, bcrypt, swagger
+
 
 # ==========================================
 # IMPORT SECURITY
@@ -68,11 +69,13 @@ bcrypt.init_app(app)
 # ==========================================
 init_cors(app)
 
+swagger.init
 
 # ==========================================
 # ACTIVITY LOGGER
 # ==========================================
 register_activity_logger(app)
+
 
 
 # ==========================================
