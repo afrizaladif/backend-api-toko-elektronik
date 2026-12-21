@@ -2,6 +2,10 @@
 from flask import Blueprint
 from controllers import merk_controller
 
+from middleware.jwt_auth import jwt_required
+from middleware.rbac import admin_required
+
+
 merk_bp = Blueprint(
     "merk",
     __name__,
@@ -9,39 +13,67 @@ merk_bp = Blueprint(
 )
 
 
-# GET: Mengambil semua data merk
+# ==========================================
+# GET - PUBLIC
+# ==========================================
+
+# Mengambil semua data merk
 @merk_bp.route("", methods=["GET"])
 @merk_bp.route("/", methods=["GET"])
 def get_all_merk():
     return merk_controller.get_all()
 
 
-# GET: Mengambil merk berdasarkan ID
+# Mengambil merk berdasarkan ID
 @merk_bp.route("/<string:id_merk>", methods=["GET"])
 def get_merk_by_id(id_merk):
     return merk_controller.get_by_id(id_merk)
 
 
-# POST: Menambahkan merk
+# ==========================================
+# POST - ADMIN ONLY (JWT)
+# ==========================================
+
+# Menambahkan merk
 @merk_bp.route("", methods=["POST"])
 @merk_bp.route("/", methods=["POST"])
+@jwt_required
+@admin_required
 def create_merk():
     return merk_controller.create()
 
 
-# PUT: Mengubah data merk
+# ==========================================
+# PUT - ADMIN ONLY (JWT)
+# ==========================================
+
+# Mengubah seluruh data merk
 @merk_bp.route("/<string:id_merk>", methods=["PUT"])
+@jwt_required
+@admin_required
 def update_merk(id_merk):
     return merk_controller.update(id_merk)
 
 
-# PATCH: Mengubah sebagian data merk
+# ==========================================
+# PATCH - ADMIN ONLY (JWT)
+# ==========================================
+
+# Mengubah sebagian data merk
 @merk_bp.route("/<string:id_merk>", methods=["PATCH"])
+@jwt_required
+@admin_required
 def patch_merk(id_merk):
     return merk_controller.patch(id_merk)
 
 
-# DELETE: Menghapus merk
+# ==========================================
+# DELETE - ADMIN ONLY (JWT)
+# ==========================================
+
+# Menghapus merk
 @merk_bp.route("/<string:id_merk>", methods=["DELETE"])
+@jwt_required
+@admin_required
 def delete_merk(id_merk):
     return merk_controller.delete(id_merk)

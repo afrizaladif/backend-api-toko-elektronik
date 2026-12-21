@@ -41,7 +41,7 @@ def create(data):
             """,
             (
                 data["id_pembelian"],
-                data["id_customer"],
+                data["id_user"],
                 data["tanggal_pembelian"],
                 data["total_harga"],
                 data["tipe_diskon"]

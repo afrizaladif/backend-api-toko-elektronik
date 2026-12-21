@@ -3,29 +3,64 @@ from functools import wraps
 from flask import jsonify, g
 
 
-def admin_required(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
+# ==========================================
+# HELPER: VALIDASI ROLE PENGGUNA
+# ==========================================
 
-        # Mengambil payload user dari JWT
-        current_user = getattr(g, "current_user", None)
+def role_required(role):
+    """
+    Memastikan pengguna memiliki role yang sesuai.
+    JWT harus divalidasi terlebih dahulu oleh jwt_required.
+    """
 
-        if not isinstance(current_user, dict):
-            return jsonify({
-                "status": "error",
-                "message": "User tidak terautentikasi"
-            }), 401
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
 
-        # Mengambil role dari payload JWT
-        user_role = current_user.get("role")
+            # Mengambil payload pengguna dari JWT
+            current_user = getattr(g, "current_user", None)
 
-        # Memastikan hanya admin yang dapat mengakses
-        if not user_role or user_role.lower() != "admin":
-            return jsonify({
-                "status": "error",
-                "message": "Akses ditolak: hanya admin yang diizinkan"
-            }), 403
+            # Memastikan pengguna sudah terautentikasi
+            if not isinstance(current_user, dict):
+                return jsonify({
+                    "status": "error",
+                    "message": "User tidak terautentikasi."
+                }), 401
 
-        return f(*args, **kwargs)
+            # Mengambil role dari payload JWT
+            user_role = current_user.get("role")
 
-    return decorated
+            # Memastikan role berupa string
+            if not isinstance(user_role, str):
+                return jsonify({
+                    "status": "error",
+                    "message": "Role pengguna tidak valid."
+                }), 403
+
+            # Memeriksa kesesuaian role
+            if user_role.lower() != role.lower():
+                return jsonify({
+                    "status": "error",
+                    "message": f"Akses ditolak: hanya {role} yang diizinkan."
+                }), 403
+
+            # Melanjutkan ke fungsi route
+            return f(*args, **kwargs)
+
+        return decorated
+
+    return decorator
+
+
+# ==========================================
+# ADMIN ROLE REQUIRED (JWT)
+# ==========================================
+
+admin_required = role_required("admin")
+
+
+# ==========================================
+# CUSTOMER ROLE REQUIRED (JWT)
+# ==========================================
+
+customer_required = role_required("customer")
