@@ -6,6 +6,7 @@ from db import get_connection
 # IMPORT EXTENSIONS
 # ==========================================
 from extension import limiter, bcrypt
+from docs.swagger import init_swagger, apply_docs_security
 
 # ==========================================
 # IMPORT SECURITY
@@ -61,6 +62,7 @@ app = Flask(
 # ==========================================
 limiter.init_app(app)
 bcrypt.init_app(app)
+init_swagger(app)
 
 
 # ==========================================
@@ -86,6 +88,11 @@ Talisman(
     x_content_type_options=True,
     referrer_policy="no-referrer"
 )
+
+# ==========================================
+# KEBIJAKAN CSP KHUSUS HALAMAN SWAGGER UI
+# ==========================================
+apply_docs_security(app)
 
 
 # ==========================================

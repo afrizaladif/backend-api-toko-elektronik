@@ -1,0 +1,4255 @@
+openapi: 3.0.3
+info:
+  title: Toko Elektronik API
+  version: 1.0.0
+  description: "Dokumentasi REST API backend Toko Elektronik (Flask + MySQL).\n\n### Kebutuhan Autentikasi\n- **Publik**: tidak memerlukan token.\n- **Bearer JWT**: wajib mengirim header `Authorization: Bearer <access_token>`.\n  Token diperoleh dari `POST /api/login` dan berlaku 1 jam.\n- Role pengguna: `admin` dan `customer`. Beberapa endpoint dibatasi untuk salah\n  satu role saja.\n- API Key (`X-API-Key`) tersedia sebagai middleware, namun tidak digunakan\n  oleh endpoint manapun saat ini.\n\n### Format Request\n- Endpoint dengan body wajib mengirim header `Content-Type: application/json`.\n- Nilai numerik harus dikirim sebagai angka JSON, bukan teks.\n- Path parameter `{id}` harus diganti dengan ID record yang tersedia.\n\n### Format Response\n- Response sukses berstatus 2xx (`200`, `201`).\n- Response gagal berstatus 4xx/5xx dengan body JSON berisi `message` atau `pesan`."
+servers:
+  - url: http://127.0.0.1:5000
+    description: Server lokal
+tags:
+  - name: Sistem
+    description: Pemeriksaan kesehatan backend dan database
+  - name: Autentikasi
+    description: Registrasi dan login pengguna
+  - name: Users
+    description: Manajemen pengguna (admin dan customer)
+  - name: Produk
+    description: Manajemen data produk
+  - name: Kategori
+    description: Manajemen kategori produk
+  - name: Merk
+    description: Manajemen merk produk
+  - name: Supplier
+    description: Manajemen supplier
+  - name: Supply
+    description: Manajemen data supply
+  - name: Detail Supply
+    description: Manajemen detail supply
+  - name: Unit Produk
+    description: Manajemen unit produk berdasarkan kode serial
+  - name: Pembelian
+    description: Manajemen transaksi pembelian
+  - name: Detail Pembelian
+    description: Manajemen detail transaksi pembelian
+  - name: Activity Log
+    description: Riwayat aktivitas API (khusus admin)
+paths:
+  /api/status:
+    get:
+      tags:
+        - Sistem
+      summary: Cek status backend
+      security: []
+      responses:
+        '200':
+          description: Backend aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                    example: Backend API Toko Elektronik aktif.
+                  server:
+                    type: string
+                    example: Flask API
+              example:
+                status: success
+                message: Backend API Toko Elektronik aktif.
+                server: Flask API
+      description: 'Cek status backend.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+  /api/cors-test:
+    get:
+      tags:
+        - Sistem
+      summary: Pengujian CORS
+      security: []
+      responses:
+        '200':
+          description: CORS aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                  server:
+                    type: string
+                  cors:
+                    type: string
+                    example: enabled
+              example:
+                status: success
+                message: CORS berhasil! Frontend dapat mengakses backend Flask.
+                server: Flask API
+                cors: enabled
+      description: 'Pengujian CORS.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+  /test-db:
+    get:
+      tags:
+        - Sistem
+      summary: Cek koneksi database
+      security: []
+      responses:
+        '200':
+          description: Koneksi database berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                  database:
+                    type: string
+                    example: api
+              example:
+                status: success
+                message: Koneksi database berhasil.
+                database: api
+        '500':
+          $ref: '#/components/responses/ServerError'
+          content:
+            application/json:
+              example:
+                status: error
+                message: Tidak dapat terhubung ke database.
+      description: 'Cek koneksi database.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+  /api/register:
+    post:
+      tags:
+        - Autentikasi
+      summary: Registrasi customer
+      description:
+        'Registrasi publik. Role otomatis menjadi `customer`. Dibatasi 3 request per menit.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).
+
+        **Header:** `Content-Type: application/json`'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRegisterRequest'
+      responses:
+        '201':
+          description: Registrasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+              example:
+                status: success
+                message: Registrasi berhasil. Silakan login.
+                data:
+                  id_user: USR001A2B3C
+                  nama_user: Budi Santoso
+                  email: budi@example.com
+                  role: customer
+        '400':
+          $ref: '#/components/responses/BadRequestAuth'
+        '409':
+          $ref: '#/components/responses/ConflictAuth'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/login:
+    post:
+      tags:
+        - Autentikasi
+      summary: Login pengguna
+      description:
+        'Login menggunakan email dan password, menghasilkan JWT (berlaku 1 jam). Dibatasi 5 request per menit.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).
+
+        **Header:** `Content-Type: application/json`'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthLoginResponse'
+              example:
+                status: success
+                message: Login berhasil
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.contoh-token
+                token_type: Bearer
+                expires_in: 3600
+                user:
+                  id: USR001
+                  nama: Budi Santoso
+                  email: budi@example.com
+                  role: customer
+        '400':
+          $ref: '#/components/responses/BadRequestAuth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+          content:
+            application/json:
+              example:
+                status: error
+                message: Email atau password salah
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/admin/register:
+    post:
+      tags:
+        - Autentikasi
+      summary: Registrasi admin baru
+      description:
+        'Hanya dapat diakses oleh admin. Dibatasi 3 request per menit.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminRegisterRequest'
+      responses:
+        '201':
+          description: Admin berhasil didaftarkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id_user:
+                        type: string
+                      role:
+                        type: string
+                        example: admin
+              example:
+                status: success
+                message: Admin berhasil didaftarkan
+                data:
+                  id_user: USR009Z8Y7X
+                  role: admin
+        '400':
+          $ref: '#/components/responses/BadRequestAuth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/users:
+    get:
+      tags:
+        - Users
+      summary: Ambil semua pengguna
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+              example:
+                message: Data user berhasil diambil
+                data:
+                  - id_user: USR001
+                    nama_user: Budi Santoso
+                    email: budi@example.com
+                    no_telepon: 081234567890
+                    role: customer
+                  - id_user: USR002
+                    nama_user: Admin Toko
+                    email: budi@example.com
+                    no_telepon: 081234567890
+                    role: admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Users
+      summary: Tambah pengguna
+      description:
+        'Registrasi publik. ID user dibuat otomatis dan role otomatis `customer`.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).
+
+        **Header:** `Content-Type: application/json`'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: User berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCreateResponse'
+              example:
+                message: User berhasil ditambahkan
+                data:
+                  id_user: USR001A2B3C
+                  nama_user: Budi Santoso
+                  email: budi@example.com
+                  no_telepon: 081234567890
+                  role: customer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/users/{id_user}:
+    get:
+      tags:
+        - Users
+      summary: Ambil pengguna berdasarkan ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdUser'
+      responses:
+        '200':
+          description: Data pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetailResponse'
+              example:
+                message: Data user berhasil diambil
+                data:
+                  id_user: USR001
+                  nama_user: Budi Santoso
+                  email: budi@example.com
+                  no_telepon: 081234567890
+                  role: customer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      description: 'Ambil pengguna berdasarkan ID.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+    put:
+      tags:
+        - Users
+      summary: Ubah seluruh data pengguna
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: Data user berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserUpdateResponse'
+              example:
+                message: Data user berhasil diperbarui
+                data:
+                  id_user: USR001
+                  nama_user: Budi Santoso
+                  email: budi@example.com
+                  no_telepon: 081234567890
+                  role: customer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      description: 'Ubah seluruh data pengguna.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+    patch:
+      tags:
+        - Users
+      summary: Ubah sebagian data pengguna
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPatch'
+      responses:
+        '200':
+          description: Data user berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserUpdateResponse'
+              example:
+                message: Data user berhasil diperbarui
+                data:
+                  id_user: USR001
+                  nama_user: Budi Santoso
+                  email: budi@example.com
+                  no_telepon: 081234567890
+                  role: customer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      description: 'Ubah sebagian data pengguna.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+    delete:
+      tags:
+        - Users
+      summary: Hapus pengguna
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdUser'
+      responses:
+        '200':
+          description: User berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: User berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/produk:
+    get:
+      tags:
+        - Produk
+      summary: Ambil semua produk
+      description: 'Admin dan customer.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar produk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukListResponse'
+              example:
+                message: Data produk berhasil diambil
+                data:
+                  - id_produk: PRD001
+                    id_merk: MRK001
+                    id_kategori: KAT001
+                    nama_produk: Samsung Galaxy A55
+                    harga_produk: 5499000
+                    stok: 10
+                    diskon_produk: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Produk
+      summary: Tambah produk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukCreate'
+      responses:
+        '201':
+          description: Produk berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukResponse'
+              example:
+                message: Produk berhasil ditambahkan
+                data:
+                  id_produk: PRD006
+                  id_merk: MRK001
+                  id_kategori: KAT001
+                  nama_produk: Samsung Galaxy A56
+                  harga_produk: 5999000
+                  stok: 10
+                  diskon_produk: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/produk/{id_produk}:
+    get:
+      tags:
+        - Produk
+      summary: Ambil produk berdasarkan ID
+      description: 'Admin dan customer.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdProduk'
+      responses:
+        '200':
+          description: Data produk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukResponse'
+              example:
+                message: Data produk berhasil diambil
+                data:
+                  id_produk: PRD001
+                  id_merk: MRK001
+                  id_kategori: KAT001
+                  nama_produk: Samsung Galaxy A55
+                  harga_produk: 5499000
+                  stok: 10
+                  diskon_produk: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Produk
+      summary: Ubah seluruh data produk
+      description:
+        'Khusus admin. Semua field wajib dikirim dan `id_produk` tidak boleh diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdProduk'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukUpdate'
+      responses:
+        '200':
+          description: Produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukResponse'
+              example:
+                message: Produk berhasil diperbarui
+                data:
+                  id_produk: PRD001
+                  id_merk: MRK001
+                  id_kategori: KAT001
+                  nama_produk: Samsung Galaxy A55
+                  harga_produk: 5499000
+                  stok: 10
+                  diskon_produk: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Produk
+      summary: Ubah sebagian data produk
+      description: 'Khusus admin. Kirim minimal satu field yang ingin diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdProduk'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukPatch'
+      responses:
+        '200':
+          description: Produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukResponse'
+              example:
+                message: Produk berhasil diperbarui
+                data:
+                  id_produk: PRD001
+                  id_merk: MRK001
+                  id_kategori: KAT001
+                  nama_produk: Samsung Galaxy A55
+                  harga_produk: 5499000
+                  stok: 10
+                  diskon_produk: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Produk
+      summary: Hapus produk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdProduk'
+      responses:
+        '200':
+          description: Produk berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Produk berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/kategori:
+    get:
+      tags:
+        - Kategori
+      summary: Ambil semua kategori
+      security: []
+      responses:
+        '200':
+          description: Daftar kategori
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriListResponse'
+              example:
+                message: Data kategori berhasil diambil
+                data:
+                  - id_kategori: KAT001
+                    nama_kategori: Smartphone
+      description: 'Ambil semua kategori.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+    post:
+      tags:
+        - Kategori
+      summary: Tambah kategori
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KategoriCreate'
+      responses:
+        '201':
+          description: Kategori berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriResponse'
+              example:
+                message: Kategori berhasil ditambahkan
+                data:
+                  id_kategori: KAT006
+                  nama_kategori: Audio
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/kategori/{id_kategori}:
+    get:
+      tags:
+        - Kategori
+      summary: Ambil kategori berdasarkan ID
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdKategori'
+      responses:
+        '200':
+          description: Data kategori
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriDetailResponse'
+              example:
+                data:
+                  id_kategori: KAT001
+                  nama_kategori: Smartphone
+        '404':
+          $ref: '#/components/responses/NotFound'
+      description: 'Ambil kategori berdasarkan ID.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+    put:
+      tags:
+        - Kategori
+      summary: Ubah nama kategori
+      description:
+        'Khusus admin. `nama_kategori` wajib dikirim dan ID tidak boleh diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdKategori'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KategoriUpdate'
+      responses:
+        '200':
+          description: Kategori berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriResponse'
+              example:
+                message: Kategori berhasil diperbarui
+                data:
+                  id_kategori: KAT001
+                  nama_kategori: Smartphone
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Kategori
+      summary: Ubah sebagian data kategori
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdKategori'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KategoriUpdate'
+      responses:
+        '200':
+          description: Kategori berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KategoriResponse'
+              example:
+                message: Kategori berhasil diperbarui
+                data:
+                  id_kategori: KAT001
+                  nama_kategori: Smartphone
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Kategori
+      summary: Hapus kategori
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdKategori'
+      responses:
+        '200':
+          description: Kategori berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Kategori berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/merk:
+    get:
+      tags:
+        - Merk
+      summary: Ambil semua merk
+      security: []
+      responses:
+        '200':
+          description: Daftar merk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerkListResponse'
+              example:
+                message: Data merk berhasil diambil
+                data:
+                  - id_merk: MRK001
+                    nama_merk: Samsung
+      description: 'Ambil semua merk.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+    post:
+      tags:
+        - Merk
+      summary: Tambah merk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerkCreate'
+      responses:
+        '201':
+          description: Merk berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerkResponse'
+              example:
+                message: Data merk berhasil ditambahkan.
+                data:
+                  id_merk: MRK006
+                  nama_merk: Sony
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/merk/{id_merk}:
+    get:
+      tags:
+        - Merk
+      summary: Ambil merk berdasarkan ID
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdMerk'
+      responses:
+        '200':
+          description: Data merk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerkResponse'
+              example:
+                message: Data merk berhasil diambil
+                data:
+                  id_merk: MRK001
+                  nama_merk: Samsung
+        '404':
+          $ref: '#/components/responses/NotFound'
+      description: 'Ambil merk berdasarkan ID.
+
+
+        **Autentikasi:** Publik (tidak memerlukan token).'
+    put:
+      tags:
+        - Merk
+      summary: Ubah seluruh data merk
+      description:
+        'Khusus admin. `id_merk` pada body harus sama dengan ID pada URL.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdMerk'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerkUpdate'
+      responses:
+        '200':
+          description: Merk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerkResponse'
+              example:
+                message: Data merk berhasil diperbarui.
+                data:
+                  id_merk: MRK001
+                  nama_merk: Samsung
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Merk
+      summary: Ubah sebagian data merk
+      description: 'Khusus admin. `id_merk` tidak dapat diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdMerk'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MerkPatch'
+      responses:
+        '200':
+          description: Merk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerkResponse'
+              example:
+                message: Data merk berhasil diperbarui sebagian.
+                data:
+                  id_merk: MRK001
+                  nama_merk: Samsung
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Merk
+      summary: Hapus merk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdMerk'
+      responses:
+        '200':
+          description: Merk berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Data merk berhasil dihapus.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/supplier:
+    get:
+      tags:
+        - Supplier
+      summary: Ambil semua supplier
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar supplier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierListResponse'
+              example:
+                message: Data supplier berhasil diambil
+                data:
+                  - id_supplier: SUP001
+                    nama_supplier: PT Sumber Elektronik
+                    alamat_supplier: Jl. Merdeka No. 10
+                    no_telpon_supplier: 081234567892
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Supplier
+      summary: Tambah supplier
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierCreate'
+      responses:
+        '201':
+          description: Supplier berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Supplier berhasil ditambahkan
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/supplier/{id_supplier}:
+    get:
+      tags:
+        - Supplier
+      summary: Ambil supplier berdasarkan ID
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupplier'
+      responses:
+        '200':
+          description: Data supplier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierDetailResponse'
+              example:
+                data:
+                  id_supplier: SUP001
+                  nama_supplier: PT Sumber Elektronik
+                  alamat_supplier: Jl. Merdeka No. 10
+                  no_telpon_supplier: 081234567892
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Supplier
+      summary: Ubah seluruh data supplier
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupplier'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierUpdate'
+      responses:
+        '200':
+          description: Supplier berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierResponse'
+              example:
+                message: Supplier berhasil diperbarui
+                data:
+                  id_supplier: SUP001
+                  nama_supplier: PT Sumber Elektronik
+                  alamat_supplier: Jl. Merdeka No. 10
+                  no_telpon_supplier: 081234567892
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Supplier
+      summary: Ubah sebagian data supplier
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupplier'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierPatch'
+      responses:
+        '200':
+          description: Supplier berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierResponse'
+              example:
+                message: Supplier berhasil diperbarui
+                data:
+                  id_supplier: SUP001
+                  nama_supplier: PT Sumber Elektronik
+                  alamat_supplier: Jl. Merdeka No. 10
+                  no_telpon_supplier: 081234567892
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Supplier
+      summary: Hapus supplier
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupplier'
+      responses:
+        '200':
+          description: Supplier berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Supplier berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/supply:
+    get:
+      tags:
+        - Supply
+      summary: Ambil semua supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar supply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyListResponse'
+              example:
+                message: Data supply berhasil diambil
+                data:
+                  - id_supply: SUPPLY001
+                    id_supplier: SUP001
+                    tanggal_supply: '2026-10-29 09:00:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Supply
+      summary: Tambah supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplyCreate'
+      responses:
+        '201':
+          description: Supply berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Data supply berhasil ditambahkan
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/supply/{id_supply}:
+    get:
+      tags:
+        - Supply
+      summary: Ambil supply berdasarkan ID
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupply'
+      responses:
+        '200':
+          description: Data supply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyDetailResponse'
+              example:
+                data:
+                  id_supply: SUPPLY001
+                  id_supplier: SUP001
+                  tanggal_supply: '2026-10-29 09:00:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Supply
+      summary: Ubah seluruh data supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupply'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplyUpdate'
+      responses:
+        '200':
+          description: Supply berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyResponse'
+              example:
+                message: Data supply berhasil diperbarui
+                data:
+                  id_supply: SUPPLY001
+                  id_supplier: SUP001
+                  tanggal_supply: '2026-10-29 09:00:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Supply
+      summary: Ubah sebagian data supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupply'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplyPatch'
+      responses:
+        '200':
+          description: Supply berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyResponse'
+              example:
+                message: Data supply berhasil diperbarui
+                data:
+                  id_supply: SUPPLY001
+                  id_supplier: SUP001
+                  tanggal_supply: '2026-10-29 09:00:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Supply
+      summary: Hapus supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdSupply'
+      responses:
+        '200':
+          description: Supply berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Data supply berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/detail-supply/:
+    get:
+      tags:
+        - Detail Supply
+      summary: Ambil semua detail supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar detail supply
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DetailSupply'
+              example:
+                - id_detail_supply: DS001
+                  id_supply: SUPPLY001
+                  id_produk: PRD001
+                  jumlah_supply: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerErrorPesan'
+    post:
+      tags:
+        - Detail Supply
+      summary: Tambah detail supply
+      description: 'Khusus admin. Semua field wajib diisi.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailSupplyCreate'
+      responses:
+        '201':
+          description: Detail supply berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailSupplyResponse'
+              example:
+                pesan: Data detail supply berhasil ditambahkan.
+                data:
+                  id_detail_supply: DS006
+                  id_supply: SUPPLY001
+                  id_produk: PRD001
+                  jumlah_supply: 5
+        '400':
+          $ref: '#/components/responses/BadRequestPesan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConflictPesan'
+        '500':
+          $ref: '#/components/responses/ServerErrorPesan'
+  /api/detail-supply/{id_detail_supply}:
+    get:
+      tags:
+        - Detail Supply
+      summary: Ambil detail supply berdasarkan ID
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailSupply'
+      responses:
+        '200':
+          description: Data detail supply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailSupply'
+              example:
+                id_detail_supply: DS001
+                id_supply: SUPPLY001
+                id_produk: PRD001
+                jumlah_supply: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundPesan'
+        '500':
+          $ref: '#/components/responses/ServerErrorPesan'
+    put:
+      tags:
+        - Detail Supply
+      summary: Ubah seluruh data detail supply
+      description:
+        'Khusus admin. Semua field termasuk `id_detail_supply` wajib dikirim.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailSupply'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailSupplyUpdate'
+      responses:
+        '200':
+          description: Detail supply berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailSupplyResponse'
+              example:
+                pesan: Data detail supply berhasil diperbarui.
+                data:
+                  id_detail_supply: DS001
+                  id_supply: SUPPLY001
+                  id_produk: PRD001
+                  jumlah_supply: 5
+        '400':
+          $ref: '#/components/responses/BadRequestPesan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundPesan'
+        '500':
+          $ref: '#/components/responses/ServerErrorPesan'
+    patch:
+      tags:
+        - Detail Supply
+      summary: Ubah sebagian data detail supply
+      description: 'Khusus admin. `id_detail_supply` tidak dapat diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailSupply'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailSupplyPatch'
+      responses:
+        '200':
+          description: Detail supply berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailSupplyResponse'
+              example:
+                pesan: Data detail supply berhasil diperbarui sebagian.
+                data:
+                  id_detail_supply: DS001
+                  id_supply: SUPPLY001
+                  id_produk: PRD001
+                  jumlah_supply: 5
+        '400':
+          $ref: '#/components/responses/BadRequestPesan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundPesan'
+        '500':
+          $ref: '#/components/responses/ServerErrorPesan'
+    delete:
+      tags:
+        - Detail Supply
+      summary: Hapus detail supply
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailSupply'
+      responses:
+        '200':
+          description: Detail supply berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailSupplyMessageResponse'
+              example:
+                pesan: Data detail supply berhasil dihapus.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundPesan'
+        '500':
+          $ref: '#/components/responses/ServerErrorPesan'
+        '400':
+          $ref: '#/components/responses/BadRequestPesan'
+  /api/unit_produk:
+    get:
+      tags:
+        - Unit Produk
+      summary: Ambil semua unit produk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar unit produk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitProdukListResponse'
+              example:
+                message: Data unit produk berhasil diambil
+                data:
+                  - kode_serial: SRL001
+                    id_detail_supply: DS001
+                    id_produk: PRD001
+                    status: Tersedia
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Unit Produk
+      summary: Tambah unit produk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitProdukCreate'
+      responses:
+        '201':
+          description: Unit produk berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Unit produk berhasil ditambahkan
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/unit_produk/{kode_serial}:
+    get:
+      tags:
+        - Unit Produk
+      summary: Ambil unit produk berdasarkan kode serial
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/KodeSerial'
+      responses:
+        '200':
+          description: Data unit produk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitProdukDetailResponse'
+              example:
+                data:
+                  kode_serial: SRL001
+                  id_detail_supply: DS001
+                  id_produk: PRD001
+                  status: Tersedia
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Unit Produk
+      summary: Ubah seluruh data unit produk
+      description: 'Khusus admin. `kode_serial` tidak boleh diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/KodeSerial'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitProdukUpdate'
+      responses:
+        '200':
+          description: Unit produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitProdukResponse'
+              example:
+                message: Unit produk berhasil diperbarui
+                data:
+                  kode_serial: SRL001
+                  id_detail_supply: DS001
+                  id_produk: PRD001
+                  status: Tersedia
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Unit Produk
+      summary: Ubah sebagian data unit produk
+      description: 'Khusus admin. `kode_serial` tidak dapat diubah.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/KodeSerial'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitProdukPatch'
+      responses:
+        '200':
+          description: Unit produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitProdukResponse'
+              example:
+                message: Unit produk berhasil diperbarui
+                data:
+                  kode_serial: SRL001
+                  id_detail_supply: DS001
+                  id_produk: PRD001
+                  status: Tersedia
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Unit Produk
+      summary: Hapus unit produk
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/KodeSerial'
+      responses:
+        '200':
+          description: Unit produk berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Unit produk berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/pembelian:
+    get:
+      tags:
+        - Pembelian
+      summary: Ambil semua pembelian
+      description: 'Admin dan customer.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar pembelian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PembelianListResponse'
+              example:
+                message: Data pembelian berhasil diambil
+                data:
+                  - id_pembelian: BL001
+                    id_customer: CUS001
+                    tanggal_pembelian: '2026-10-29 10:00:00'
+                    total_harga: 5499000
+                    tipe_diskon: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Pembelian
+      summary: Buat pembelian
+      description: 'Khusus customer.
+
+
+        **Autentikasi:** Bearer JWT (customer).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PembelianCreate'
+      responses:
+        '201':
+          description: Pembelian berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Pembelian berhasil ditambahkan
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/pembelian/{id_pembelian}:
+    get:
+      tags:
+        - Pembelian
+      summary: Ambil pembelian berdasarkan ID
+      description: 'Admin dan customer.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPembelian'
+      responses:
+        '200':
+          description: Data pembelian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PembelianDetailResponse'
+              example:
+                data:
+                  id_pembelian: BL001
+                  id_customer: CUS001
+                  tanggal_pembelian: '2026-10-29 10:00:00'
+                  total_harga: 5499000
+                  tipe_diskon: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Pembelian
+      summary: Ubah seluruh data pembelian
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPembelian'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PembelianUpdate'
+      responses:
+        '200':
+          description: Pembelian berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PembelianResponse'
+              example:
+                message: Pembelian berhasil diperbarui
+                data:
+                  id_pembelian: BL001
+                  id_customer: CUS001
+                  tanggal_pembelian: '2026-10-29 10:00:00'
+                  total_harga: 5499000
+                  tipe_diskon: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Pembelian
+      summary: Ubah sebagian data pembelian
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPembelian'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PembelianPatch'
+      responses:
+        '200':
+          description: Pembelian berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PembelianResponse'
+              example:
+                message: Pembelian berhasil diperbarui
+                data:
+                  id_pembelian: BL001
+                  id_customer: CUS001
+                  tanggal_pembelian: '2026-10-29 10:00:00'
+                  total_harga: 5499000
+                  tipe_diskon: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Pembelian
+      summary: Hapus pembelian
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdPembelian'
+      responses:
+        '200':
+          description: Pembelian berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Pembelian berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/detail_pembelian:
+    get:
+      tags:
+        - Detail Pembelian
+      summary: Ambil semua detail pembelian
+      description: 'Admin dan customer.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar detail pembelian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailPembelianListResponse'
+              example:
+                message: Data detail pembelian berhasil diambil
+                data:
+                  - id_detail_pembelian: DPB001
+                    id_pembelian: BL001
+                    kode_serial: SRL001
+                    harga_beli: 5499000
+                    jumlah_pembelian: 1
+                    diskon_pembelian: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Detail Pembelian
+      summary: Buat detail pembelian
+      description: 'Khusus customer.
+
+
+        **Autentikasi:** Bearer JWT (customer).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailPembelianCreate'
+      responses:
+        '201':
+          description: Detail pembelian berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Detail pembelian berhasil ditambahkan
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/detail_pembelian/{id_detail_pembelian}:
+    get:
+      tags:
+        - Detail Pembelian
+      summary: Ambil detail pembelian berdasarkan ID
+      description: 'Admin dan customer.
+
+
+        **Autentikasi:** Bearer JWT (admin atau customer).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailPembelian'
+      responses:
+        '200':
+          description: Data detail pembelian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailPembelianDetailResponse'
+              example:
+                data:
+                  id_detail_pembelian: DPB001
+                  id_pembelian: BL001
+                  kode_serial: SRL001
+                  harga_beli: 5499000
+                  jumlah_pembelian: 1
+                  diskon_pembelian: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Detail Pembelian
+      summary: Ubah seluruh data detail pembelian
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailPembelian'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailPembelianUpdate'
+      responses:
+        '200':
+          description: Detail pembelian berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailPembelianResponse'
+              example:
+                message: Detail pembelian berhasil diperbarui
+                data:
+                  id_detail_pembelian: DPB001
+                  id_pembelian: BL001
+                  kode_serial: SRL001
+                  harga_beli: 5499000
+                  jumlah_pembelian: 1
+                  diskon_pembelian: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Detail Pembelian
+      summary: Ubah sebagian data detail pembelian
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailPembelian'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailPembelianPatch'
+      responses:
+        '200':
+          description: Detail pembelian berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailPembelianResponse'
+              example:
+                message: Detail pembelian berhasil diperbarui
+                data:
+                  id_detail_pembelian: DPB001
+                  id_pembelian: BL001
+                  kode_serial: SRL001
+                  harga_beli: 5499000
+                  jumlah_pembelian: 1
+                  diskon_pembelian: 5
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Detail Pembelian
+      summary: Hapus detail pembelian
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdDetailPembelian'
+      responses:
+        '200':
+          description: Detail pembelian berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Detail pembelian berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/activity-logs:
+    get:
+      tags:
+        - Activity Log
+      summary: Ambil semua activity log
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar activity log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLogResponse'
+              example:
+                status: success
+                pesan: Data activity log berhasil diambil
+                jumlah: 1
+                data:
+                  - id_log: LOGA1B2C3D
+                    id_user: USR001
+                    aktivitas: Request API berhasil
+                    endpoint: /api/produk
+                    method: GET
+                    status_code: 200
+                    ip_address: 127.0.0.1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/activity-logs/user/{id_user}:
+    get:
+      tags:
+        - Activity Log
+      summary: Ambil activity log berdasarkan user
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdUser'
+      responses:
+        '200':
+          description: Daftar activity log pengguna
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLogResponse'
+              example:
+                status: success
+                pesan: Data activity log pengguna berhasil diambil
+                jumlah: 1
+                data:
+                  - id_log: LOGA1B2C3D
+                    id_user: USR001
+                    aktivitas: Request API berhasil
+                    endpoint: /api/produk
+                    method: GET
+                    status_code: 200
+                    ip_address: 127.0.0.1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Isi dengan token JWT dari endpoint login.
+  parameters:
+    IdUser:
+      name: id_user
+      in: path
+      required: true
+      description: ID pengguna
+      schema:
+        type: string
+        maxLength: 20
+      example: USR001
+    IdProduk:
+      name: id_produk
+      in: path
+      required: true
+      description: ID produk
+      schema:
+        type: string
+        maxLength: 20
+      example: PRD001
+    IdKategori:
+      name: id_kategori
+      in: path
+      required: true
+      description: ID kategori
+      schema:
+        type: string
+        maxLength: 20
+      example: KAT001
+    IdMerk:
+      name: id_merk
+      in: path
+      required: true
+      description: ID merk
+      schema:
+        type: string
+        maxLength: 20
+      example: MRK001
+    IdSupplier:
+      name: id_supplier
+      in: path
+      required: true
+      description: ID supplier
+      schema:
+        type: string
+        maxLength: 20
+      example: SUP001
+    IdSupply:
+      name: id_supply
+      in: path
+      required: true
+      description: ID supply
+      schema:
+        type: string
+        maxLength: 20
+      example: SUPPLY001
+    IdDetailSupply:
+      name: id_detail_supply
+      in: path
+      required: true
+      description: ID detail supply
+      schema:
+        type: string
+        maxLength: 20
+      example: DS001
+    KodeSerial:
+      name: kode_serial
+      in: path
+      required: true
+      description: Kode serial unit produk
+      schema:
+        type: string
+        maxLength: 20
+      example: SRL001
+    IdPembelian:
+      name: id_pembelian
+      in: path
+      required: true
+      description: ID pembelian
+      schema:
+        type: string
+        maxLength: 20
+      example: BL001
+    IdDetailPembelian:
+      name: id_detail_pembelian
+      in: path
+      required: true
+      description: ID detail pembelian
+      schema:
+        type: string
+        maxLength: 20
+      example: DPB001
+  responses:
+    BadRequest:
+      description: Body JSON tidak valid atau validasi field gagal
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            message: 'Field wajib dikirim: diskon_produk, harga_produk, id_kategori, id_merk, nama_produk, stok'
+    Unauthorized:
+      description: Token tidak ada, tidak valid, atau kedaluwarsa
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            message: Authorization header tidak ditemukan
+    Forbidden:
+      description: Role pengguna tidak memiliki akses
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            message: Akses ditolak. Hanya Admin yang boleh mengakses
+    NotFound:
+      description: Data atau endpoint tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            message: Produk tidak ditemukan
+    Conflict:
+      description: Konflik data, misalnya ID duplikat atau relasi foreign key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            message: ID produk sudah digunakan
+    RateLimited:
+      description: Terlalu banyak request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            code: 429
+            message: Terlalu banyak percobaan request.
+            retry_after: 60
+    ServerError:
+      description: Terjadi kesalahan pada server
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            code: 500
+            message: Terjadi kesalahan pada server.
+    BadRequestAuth:
+      description: Body JSON tidak valid atau validasi field gagal
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            message: Request body harus berupa JSON
+    ConflictAuth:
+      description: Email sudah terdaftar
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: error
+            message: Email sudah terdaftar
+    BadRequestPesan:
+      description: Body JSON tidak valid atau validasi field gagal
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            pesan: Semua field wajib diisi.
+    NotFoundPesan:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            pesan: Data detail supply tidak ditemukan.
+    ConflictPesan:
+      description: ID sudah digunakan atau data masih direferensikan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            pesan: ID detail supply sudah digunakan.
+    ServerErrorPesan:
+      description: Terjadi kesalahan pada server
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageResponse'
+          example:
+            pesan: Gagal mengambil data detail supply.
+  schemas:
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        pesan:
+          type: string
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+        code:
+          type: integer
+          example: 401
+        retry_after:
+          type: integer
+          example: 60
+    AuthRegisterRequest:
+      type: object
+      required:
+        - nama_user
+        - email
+        - no_telepon
+        - password
+        - konfirmasi_password
+      properties:
+        nama_user:
+          type: string
+          maxLength: 100
+          example: Budi Santoso
+        email:
+          type: string
+          format: email
+          example: budi@example.com
+        no_telepon:
+          type: string
+          maxLength: 20
+          example: 081234567890
+        password:
+          type: string
+          minLength: 8
+          format: password
+          example: rahasia123
+        konfirmasi_password:
+          type: string
+          format: password
+          example: rahasia123
+      example:
+        nama_user: Budi Santoso
+        email: budi@example.com
+        no_telepon: 081234567890
+        password: rahasia123
+        konfirmasi_password: rahasia123
+    AuthLoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: budi@example.com
+        password:
+          type: string
+          format: password
+          example: rahasia123
+      example:
+        email: budi@example.com
+        password: rahasia123
+    AuthLoginResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+          example: Login berhasil
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          example: 3600
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            nama:
+              type: string
+            email:
+              type: string
+            role:
+              type: string
+              enum:
+                - admin
+                - customer
+      example:
+        status: success
+        message: Login berhasil
+        access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.contoh-token
+        token_type: Bearer
+        expires_in: 3600
+        user:
+          id: USR001
+          nama: Budi Santoso
+          email: budi@example.com
+          role: customer
+    AdminRegisterRequest:
+      type: object
+      required:
+        - nama_user
+        - email
+        - password
+        - no_telepon
+      properties:
+        nama_user:
+          type: string
+          example: Admin Baru
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: rahasia123
+        no_telepon:
+          type: string
+          example: 081234567890
+      example:
+        nama_user: Admin Baru
+        email: admin@example.com
+        password: rahasia123
+        no_telepon: 081234567890
+    User:
+      type: object
+      properties:
+        id_user:
+          type: string
+          example: USR001
+        nama_user:
+          type: string
+          example: Budi Santoso
+        email:
+          type: string
+          example: budi@example.com
+        no_telepon:
+          type: string
+          example: 081234567890
+        role:
+          type: string
+          enum:
+            - admin
+            - customer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      required:
+        - nama_user
+        - email
+        - password
+        - no_telepon
+      properties:
+        nama_user:
+          type: string
+          maxLength: 100
+          example: Budi Santoso
+        email:
+          type: string
+          format: email
+          example: budi@example.com
+        password:
+          type: string
+          format: password
+          example: rahasia123
+        no_telepon:
+          type: string
+          maxLength: 20
+          example: 081234567890
+      example:
+        nama_user: Budi Santoso
+        email: budi@example.com
+        password: rahasia123
+        no_telepon: 081234567890
+    UserUpdate:
+      type: object
+      required:
+        - nama_user
+        - email
+        - password
+        - no_telepon
+      properties:
+        nama_user:
+          type: string
+          maxLength: 100
+          example: Budi Santoso
+        email:
+          type: string
+          format: email
+          example: budi@example.com
+        password:
+          type: string
+          format: password
+          example: rahasia456
+        no_telepon:
+          type: string
+          maxLength: 20
+          example: 081234567891
+      example:
+        nama_user: Budi Santoso
+        email: budi@example.com
+        password: rahasia456
+        no_telepon: 081234567891
+    UserPatch:
+      type: object
+      properties:
+        nama_user:
+          type: string
+          maxLength: 100
+          example: Budi Santoso Baru
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+        no_telepon:
+          type: string
+          maxLength: 20
+      example:
+        nama_user: Budi Santoso Baru
+    Produk:
+      type: object
+      properties:
+        id_produk:
+          type: string
+          example: PRD001
+        id_merk:
+          type: string
+          example: MRK001
+        id_kategori:
+          type: string
+          example: KAT001
+        nama_produk:
+          type: string
+          example: Samsung Galaxy A56
+        harga_produk:
+          type: number
+          example: 5999000
+        stok:
+          type: integer
+          example: 10
+        diskon_produk:
+          type: number
+          example: 5
+    ProdukResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Produk'
+      example:
+        message: Data produk berhasil diambil
+        data: &id002
+          id_produk: PRD001
+          id_merk: MRK001
+          id_kategori: KAT001
+          nama_produk: Samsung Galaxy A55
+          harga_produk: 5499000
+          stok: 10
+          diskon_produk: 5
+    ProdukCreate:
+      type: object
+      required:
+        - id_produk
+        - id_merk
+        - id_kategori
+        - nama_produk
+        - harga_produk
+        - stok
+        - diskon_produk
+      properties:
+        id_produk:
+          type: string
+          maxLength: 20
+          example: PRD006
+        id_merk:
+          type: string
+          maxLength: 20
+          example: MRK001
+        id_kategori:
+          type: string
+          maxLength: 20
+          example: KAT001
+        nama_produk:
+          type: string
+          maxLength: 255
+          example: Samsung Galaxy A56
+        harga_produk:
+          type: number
+          minimum: 0
+          example: 5999000
+        stok:
+          type: integer
+          minimum: 0
+          example: 10
+        diskon_produk:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 5
+      example:
+        id_produk: PRD006
+        id_merk: MRK001
+        id_kategori: KAT001
+        nama_produk: Samsung Galaxy A56
+        harga_produk: 5999000
+        stok: 10
+        diskon_produk: 5
+    ProdukUpdate:
+      type: object
+      required:
+        - id_merk
+        - id_kategori
+        - nama_produk
+        - harga_produk
+        - stok
+        - diskon_produk
+      properties:
+        id_merk:
+          type: string
+          maxLength: 20
+          example: MRK001
+        id_kategori:
+          type: string
+          maxLength: 20
+          example: KAT001
+        nama_produk:
+          type: string
+          maxLength: 255
+          example: Samsung Galaxy A56
+        harga_produk:
+          type: number
+          minimum: 0
+          example: 5999000
+        stok:
+          type: integer
+          minimum: 0
+          example: 10
+        diskon_produk:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 5
+      example:
+        id_merk: MRK001
+        id_kategori: KAT001
+        nama_produk: Samsung Galaxy A56
+        harga_produk: 5999000
+        stok: 10
+        diskon_produk: 5
+    ProdukPatch:
+      type: object
+      properties:
+        id_merk:
+          type: string
+          maxLength: 20
+        id_kategori:
+          type: string
+          maxLength: 20
+        nama_produk:
+          type: string
+          maxLength: 255
+        harga_produk:
+          type: number
+          minimum: 0
+        stok:
+          type: integer
+          minimum: 0
+        diskon_produk:
+          type: number
+          minimum: 0
+          maximum: 100
+      example:
+        stok: 8
+    Kategori:
+      type: object
+      properties:
+        id_kategori:
+          type: string
+          example: KAT001
+        nama_kategori:
+          type: string
+          example: Audio
+    KategoriResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Kategori'
+      example:
+        message: Kategori berhasil ditambahkan
+        data:
+          id_kategori: KAT006
+          nama_kategori: Audio
+    KategoriCreate:
+      type: object
+      required:
+        - id_kategori
+        - nama_kategori
+      properties:
+        id_kategori:
+          type: string
+          maxLength: 20
+          example: KAT006
+        nama_kategori:
+          type: string
+          maxLength: 50
+          example: Audio
+      example:
+        id_kategori: KAT006
+        nama_kategori: Audio
+    KategoriUpdate:
+      type: object
+      required:
+        - nama_kategori
+      properties:
+        nama_kategori:
+          type: string
+          maxLength: 50
+          example: Perangkat Audio
+      example:
+        nama_kategori: Perangkat Audio
+    Merk:
+      type: object
+      properties:
+        id_merk:
+          type: string
+          example: MRK001
+        nama_merk:
+          type: string
+          example: Sony
+    MerkResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Merk'
+      example:
+        message: Data merk berhasil diambil
+        data: &id004
+          id_merk: MRK001
+          nama_merk: Samsung
+    MerkCreate:
+      type: object
+      required:
+        - id_merk
+        - nama_merk
+      properties:
+        id_merk:
+          type: string
+          maxLength: 20
+          example: MRK006
+        nama_merk:
+          type: string
+          maxLength: 50
+          example: Sony
+      example:
+        id_merk: MRK006
+        nama_merk: Sony
+    MerkUpdate:
+      type: object
+      required:
+        - id_merk
+        - nama_merk
+      properties:
+        id_merk:
+          type: string
+          maxLength: 20
+          example: MRK006
+        nama_merk:
+          type: string
+          maxLength: 50
+          example: Sony Electronics
+      example:
+        id_merk: MRK006
+        nama_merk: Sony Electronics
+    MerkPatch:
+      type: object
+      properties:
+        nama_merk:
+          type: string
+          maxLength: 50
+          example: Sony Electronics
+      example:
+        nama_merk: Sony Electronics
+    Supplier:
+      type: object
+      properties:
+        id_supplier:
+          type: string
+          example: SUP001
+        nama_supplier:
+          type: string
+          example: PT Sumber Elektronik
+        alamat_supplier:
+          type: string
+          example: Jl. Merdeka No. 10
+        no_telpon_supplier:
+          type: string
+          example: 081234567892
+    SupplierResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Supplier'
+      example:
+        message: Supplier berhasil diperbarui
+        data: &id005
+          id_supplier: SUP001
+          nama_supplier: PT Sumber Elektronik
+          alamat_supplier: Jl. Merdeka No. 10
+          no_telpon_supplier: 081234567892
+    SupplierCreate:
+      type: object
+      required:
+        - id_supplier
+        - nama_supplier
+        - alamat_supplier
+        - no_telpon_supplier
+      properties:
+        id_supplier:
+          type: string
+          maxLength: 20
+          example: SUP006
+        nama_supplier:
+          type: string
+          maxLength: 50
+          example: PT Sumber Elektronik
+        alamat_supplier:
+          type: string
+          maxLength: 50
+          example: Jl. Merdeka No. 10
+        no_telpon_supplier:
+          type: string
+          maxLength: 50
+          example: 081234567892
+      example:
+        id_supplier: SUP006
+        nama_supplier: PT Sumber Elektronik
+        alamat_supplier: Jl. Merdeka No. 10
+        no_telpon_supplier: 081234567892
+    SupplierUpdate:
+      type: object
+      required:
+        - nama_supplier
+        - alamat_supplier
+        - no_telpon_supplier
+      properties:
+        nama_supplier:
+          type: string
+          maxLength: 50
+          example: PT Sumber Elektronik
+        alamat_supplier:
+          type: string
+          maxLength: 50
+          example: Jl. Merdeka No. 10
+        no_telpon_supplier:
+          type: string
+          maxLength: 50
+          example: 081234567892
+      example:
+        nama_supplier: PT Sumber Elektronik
+        alamat_supplier: Jl. Merdeka No. 10
+        no_telpon_supplier: 081234567892
+    SupplierPatch:
+      type: object
+      properties:
+        nama_supplier:
+          type: string
+          maxLength: 50
+        alamat_supplier:
+          type: string
+          maxLength: 50
+        no_telpon_supplier:
+          type: string
+          maxLength: 50
+      example:
+        alamat_supplier: Jl. Pahlawan No. 20
+    Supply:
+      type: object
+      properties:
+        id_supply:
+          type: string
+          example: SUPPLY001
+        id_supplier:
+          type: string
+          example: SUP001
+        tanggal_supply:
+          type: string
+          example: '2026-10-29 09:00:00'
+    SupplyResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Supply'
+      example:
+        message: Data supply berhasil diperbarui
+        data: &id006
+          id_supply: SUPPLY001
+          id_supplier: SUP001
+          tanggal_supply: '2026-10-29 09:00:00'
+    SupplyCreate:
+      type: object
+      required:
+        - id_supply
+        - id_supplier
+        - tanggal_supply
+      properties:
+        id_supply:
+          type: string
+          maxLength: 20
+          example: SUPPLY006
+        id_supplier:
+          type: string
+          maxLength: 20
+          example: SUP001
+        tanggal_supply:
+          type: string
+          example: '2026-10-29 09:00:00'
+      example:
+        id_supply: SUPPLY006
+        id_supplier: SUP001
+        tanggal_supply: '2026-10-29 09:00:00'
+    SupplyUpdate:
+      type: object
+      required:
+        - id_supplier
+        - tanggal_supply
+      properties:
+        id_supplier:
+          type: string
+          maxLength: 20
+          example: SUP001
+        tanggal_supply:
+          type: string
+          example: '2026-10-29 09:00:00'
+      example:
+        id_supplier: SUP001
+        tanggal_supply: '2026-10-29 09:00:00'
+    SupplyPatch:
+      type: object
+      properties:
+        id_supplier:
+          type: string
+          maxLength: 20
+        tanggal_supply:
+          type: string
+      example:
+        tanggal_supply: '2026-10-30 10:00:00'
+    DetailSupply:
+      type: object
+      properties:
+        id_detail_supply:
+          type: string
+          example: DS001
+        id_supply:
+          type: string
+          example: SUPPLY001
+        id_produk:
+          type: string
+          example: PRD001
+        jumlah_supply:
+          type: integer
+          example: 5
+    DetailSupplyResponse:
+      type: object
+      properties:
+        pesan:
+          type: string
+        data:
+          $ref: '#/components/schemas/DetailSupply'
+      example:
+        pesan: Data detail supply berhasil ditambahkan.
+        data:
+          id_detail_supply: DS006
+          id_supply: SUPPLY001
+          id_produk: PRD001
+          jumlah_supply: 5
+    DetailSupplyMessageResponse:
+      type: object
+      properties:
+        pesan:
+          type: string
+      example:
+        pesan: Data detail supply berhasil dihapus.
+    DetailSupplyCreate:
+      type: object
+      required:
+        - id_detail_supply
+        - id_supply
+        - id_produk
+        - jumlah_supply
+      properties:
+        id_detail_supply:
+          type: string
+          maxLength: 20
+          example: DS006
+        id_supply:
+          type: string
+          maxLength: 20
+          example: SUPPLY001
+        id_produk:
+          type: string
+          maxLength: 20
+          example: PRD001
+        jumlah_supply:
+          type: integer
+          minimum: 1
+          example: 5
+      example:
+        id_detail_supply: DS006
+        id_supply: SUPPLY001
+        id_produk: PRD001
+        jumlah_supply: 5
+    DetailSupplyUpdate:
+      type: object
+      required:
+        - id_detail_supply
+        - id_supply
+        - id_produk
+        - jumlah_supply
+      properties:
+        id_detail_supply:
+          type: string
+          maxLength: 20
+          example: DS006
+        id_supply:
+          type: string
+          maxLength: 20
+          example: SUPPLY001
+        id_produk:
+          type: string
+          maxLength: 20
+          example: PRD001
+        jumlah_supply:
+          type: integer
+          minimum: 1
+          example: 5
+      example:
+        id_detail_supply: DS001
+        id_supply: SUPPLY001
+        id_produk: PRD001
+        jumlah_supply: 5
+    DetailSupplyPatch:
+      type: object
+      properties:
+        id_supply:
+          type: string
+          maxLength: 20
+        id_produk:
+          type: string
+          maxLength: 20
+        jumlah_supply:
+          type: integer
+          minimum: 1
+      example:
+        jumlah_supply: 6
+    UnitProduk:
+      type: object
+      properties:
+        kode_serial:
+          type: string
+          example: SRL001
+        id_detail_supply:
+          type: string
+          example: DS001
+        id_produk:
+          type: string
+          example: PRD001
+        status:
+          type: string
+          example: Tersedia
+    UnitProdukResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/UnitProduk'
+      example:
+        message: Unit produk berhasil diperbarui
+        data: &id007
+          kode_serial: SRL001
+          id_detail_supply: DS001
+          id_produk: PRD001
+          status: Tersedia
+    UnitProdukCreate:
+      type: object
+      required:
+        - kode_serial
+        - id_detail_supply
+        - id_produk
+        - status
+      properties:
+        kode_serial:
+          type: string
+          maxLength: 20
+          example: SRL006
+        id_detail_supply:
+          type: string
+          maxLength: 20
+          example: DS001
+        id_produk:
+          type: string
+          maxLength: 20
+          example: PRD001
+        status:
+          type: string
+          maxLength: 20
+          example: Tersedia
+      example:
+        kode_serial: SRL006
+        id_detail_supply: DS001
+        id_produk: PRD001
+        status: Tersedia
+    UnitProdukUpdate:
+      type: object
+      required:
+        - id_detail_supply
+        - id_produk
+        - status
+      properties:
+        id_detail_supply:
+          type: string
+          maxLength: 20
+          example: DS001
+        id_produk:
+          type: string
+          maxLength: 20
+          example: PRD001
+        status:
+          type: string
+          maxLength: 20
+          example: Tersedia
+      example:
+        id_detail_supply: DS001
+        id_produk: PRD001
+        status: Tersedia
+    UnitProdukPatch:
+      type: object
+      properties:
+        id_detail_supply:
+          type: string
+          maxLength: 20
+        id_produk:
+          type: string
+          maxLength: 20
+        status:
+          type: string
+          maxLength: 20
+      example:
+        status: Terjual
+    Pembelian:
+      type: object
+      properties:
+        id_pembelian:
+          type: string
+          example: BL001
+        id_customer:
+          type: string
+          example: CUS001
+        tanggal_pembelian:
+          type: string
+          example: '2026-10-29 10:00:00'
+        total_harga:
+          type: integer
+          example: 5499000
+        tipe_diskon:
+          type: integer
+          example: 0
+    PembelianResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Pembelian'
+      example:
+        message: Pembelian berhasil diperbarui
+        data: &id008
+          id_pembelian: BL001
+          id_customer: CUS001
+          tanggal_pembelian: '2026-10-29 10:00:00'
+          total_harga: 5499000
+          tipe_diskon: 0
+    PembelianCreate:
+      type: object
+      required:
+        - id_pembelian
+        - id_customer
+        - tanggal_pembelian
+        - total_harga
+        - tipe_diskon
+      properties:
+        id_pembelian:
+          type: string
+          maxLength: 20
+          example: BL006
+        id_customer:
+          type: string
+          maxLength: 20
+          example: CUS001
+        tanggal_pembelian:
+          type: string
+          example: '2026-10-29 10:00:00'
+        total_harga:
+          type: integer
+          minimum: 0
+          example: 5499000
+        tipe_diskon:
+          type: integer
+          example: 0
+      example:
+        id_pembelian: BL006
+        id_customer: CUS001
+        tanggal_pembelian: '2026-10-29 10:00:00'
+        total_harga: 5499000
+        tipe_diskon: 0
+    PembelianUpdate:
+      type: object
+      required:
+        - id_customer
+        - tanggal_pembelian
+        - total_harga
+        - tipe_diskon
+      properties:
+        id_customer:
+          type: string
+          maxLength: 20
+          example: CUS001
+        tanggal_pembelian:
+          type: string
+          example: '2026-10-29 10:00:00'
+        total_harga:
+          type: integer
+          minimum: 0
+          example: 5499000
+        tipe_diskon:
+          type: integer
+          example: 0
+      example:
+        id_customer: CUS001
+        tanggal_pembelian: '2026-10-29 10:00:00'
+        total_harga: 5499000
+        tipe_diskon: 0
+    PembelianPatch:
+      type: object
+      properties:
+        id_customer:
+          type: string
+          maxLength: 20
+        tanggal_pembelian:
+          type: string
+        total_harga:
+          type: integer
+          minimum: 0
+        tipe_diskon:
+          type: integer
+      example:
+        total_harga: 5399000
+    DetailPembelian:
+      type: object
+      properties:
+        id_detail_pembelian:
+          type: string
+          example: DPB001
+        id_pembelian:
+          type: string
+          example: BL001
+        kode_serial:
+          type: string
+          example: SRL001
+        harga_beli:
+          type: number
+          example: 5499000
+        jumlah_pembelian:
+          type: integer
+          example: 1
+        diskon_pembelian:
+          type: number
+          example: 5
+    DetailPembelianResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DetailPembelian'
+      example:
+        message: Detail pembelian berhasil diperbarui
+        data: &id009
+          id_detail_pembelian: DPB001
+          id_pembelian: BL001
+          kode_serial: SRL001
+          harga_beli: 5499000
+          jumlah_pembelian: 1
+          diskon_pembelian: 5
+    DetailPembelianCreate:
+      type: object
+      required:
+        - id_detail_pembelian
+        - id_pembelian
+        - kode_serial
+        - harga_beli
+        - jumlah_pembelian
+        - diskon_pembelian
+      properties:
+        id_detail_pembelian:
+          type: string
+          maxLength: 20
+          example: DPB006
+        id_pembelian:
+          type: string
+          maxLength: 20
+          example: BL001
+        kode_serial:
+          type: string
+          maxLength: 20
+          example: SRL001
+        harga_beli:
+          type: number
+          minimum: 0
+          example: 5499000
+        jumlah_pembelian:
+          type: integer
+          minimum: 1
+          example: 1
+        diskon_pembelian:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 5
+      example:
+        id_detail_pembelian: DPB006
+        id_pembelian: BL001
+        kode_serial: SRL001
+        harga_beli: 5499000
+        jumlah_pembelian: 1
+        diskon_pembelian: 5
+    DetailPembelianUpdate:
+      type: object
+      required:
+        - id_pembelian
+        - kode_serial
+        - harga_beli
+        - jumlah_pembelian
+        - diskon_pembelian
+      properties:
+        id_pembelian:
+          type: string
+          maxLength: 20
+          example: BL001
+        kode_serial:
+          type: string
+          maxLength: 20
+          example: SRL001
+        harga_beli:
+          type: number
+          minimum: 0
+          example: 5499000
+        jumlah_pembelian:
+          type: integer
+          minimum: 1
+          example: 1
+        diskon_pembelian:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 5
+      example:
+        id_pembelian: BL001
+        kode_serial: SRL001
+        harga_beli: 5499000
+        jumlah_pembelian: 1
+        diskon_pembelian: 5
+    DetailPembelianPatch:
+      type: object
+      properties:
+        id_pembelian:
+          type: string
+          maxLength: 20
+        kode_serial:
+          type: string
+          maxLength: 20
+        harga_beli:
+          type: number
+          minimum: 0
+        jumlah_pembelian:
+          type: integer
+          minimum: 1
+        diskon_pembelian:
+          type: number
+          minimum: 0
+          maximum: 100
+      example:
+        diskon_pembelian: 7
+    ActivityLog:
+      type: object
+      properties:
+        id_log:
+          type: string
+          example: LOGA1B2C3D
+        id_user:
+          type: string
+          nullable: true
+          example: USR001
+        aktivitas:
+          type: string
+          example: Request API berhasil
+        endpoint:
+          type: string
+          example: /api/produk
+        method:
+          type: string
+          example: GET
+        status_code:
+          type: integer
+          example: 200
+        ip_address:
+          type: string
+          nullable: true
+          example: 127.0.0.1
+        created_at:
+          type: string
+          format: date-time
+    AuthRegisterResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            id_user:
+              type: string
+            nama_user:
+              type: string
+            email:
+              type: string
+            role:
+              type: string
+    UserListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+      example:
+        message: Data user berhasil diambil
+        data:
+          - &id001
+            id_user: USR001
+            nama_user: Budi Santoso
+            email: budi@example.com
+            no_telepon: 081234567890
+            role: customer
+          - id_user: USR002
+            nama_user: Admin Toko
+            email: budi@example.com
+            no_telepon: 081234567890
+            role: admin
+    UserDetailResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/User'
+      example:
+        message: Data user berhasil diambil
+        data: *id001
+    UserUpdateResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/User'
+      example:
+        message: Data user berhasil diperbarui
+        data: *id001
+    UserCreateResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            id_user:
+              type: string
+            nama_user:
+              type: string
+            email:
+              type: string
+            no_telepon:
+              type: string
+            role:
+              type: string
+      example:
+        message: User berhasil ditambahkan
+        data:
+          id_user: USR001A2B3C
+          nama_user: Budi Santoso
+          email: budi@example.com
+          no_telepon: 081234567890
+          role: customer
+    ProdukListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Produk'
+      example:
+        message: Data produk berhasil diambil
+        data:
+          - *id002
+    KategoriListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Kategori'
+      example:
+        message: Data kategori berhasil diambil
+        data:
+          - &id003
+            id_kategori: KAT001
+            nama_kategori: Smartphone
+    KategoriDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Kategori'
+      example:
+        data: *id003
+    MerkListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Merk'
+      example:
+        message: Data merk berhasil diambil
+        data:
+          - *id004
+    SupplierListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
+      example:
+        message: Data supplier berhasil diambil
+        data:
+          - *id005
+    SupplierDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Supplier'
+      example:
+        data: *id005
+    SupplyListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supply'
+      example:
+        message: Data supply berhasil diambil
+        data:
+          - *id006
+    SupplyDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Supply'
+      example:
+        data: *id006
+    UnitProdukListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitProduk'
+      example:
+        message: Data unit produk berhasil diambil
+        data:
+          - *id007
+    UnitProdukDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UnitProduk'
+      example:
+        data: *id007
+    PembelianListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pembelian'
+      example:
+        message: Data pembelian berhasil diambil
+        data:
+          - *id008
+    PembelianDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Pembelian'
+      example:
+        data: *id008
+    DetailPembelianListResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPembelian'
+      example:
+        message: Data detail pembelian berhasil diambil
+        data:
+          - *id009
+    DetailPembelianDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DetailPembelian'
+      example:
+        data: *id009
+    ActivityLogResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        pesan:
+          type: string
+        jumlah:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityLog'
+      example:
+        status: success
+        pesan: Data activity log berhasil diambil
+        jumlah: 1
+        data:
+          - id_log: LOGA1B2C3D
+            id_user: USR001
+            aktivitas: Request API berhasil
+            endpoint: /api/produk
+            method: GET
+            status_code: 200
+            ip_address: 127.0.0.1
