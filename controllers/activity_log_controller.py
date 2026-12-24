@@ -14,7 +14,7 @@ def get_all():
 
         return jsonify({
             "status": "success",
-            "pesan": "Data activity log berhasil diambil",
+            "message": "Data activity log berhasil diambil",
             "jumlah": len(data),
             "data": data
         }), 200
@@ -22,7 +22,7 @@ def get_all():
     except Exception:
         return jsonify({
             "status": "error",
-            "pesan": "Gagal mengambil data activity log"
+            "message": "Gagal mengambil data activity log"
         }), 500
 
 
@@ -36,7 +36,7 @@ def get_by_user(id_user):
 
         return jsonify({
             "status": "success",
-            "pesan": "Data activity log pengguna berhasil diambil",
+            "message": "Data activity log pengguna berhasil diambil",
             "jumlah": len(data),
             "data": data
         }), 200
@@ -44,5 +44,5 @@ def get_by_user(id_user):
     except Exception:
         return jsonify({
             "status": "error",
-            "pesan": "Gagal mengambil activity log pengguna"
+            "message": "Gagal mengambil data activity log pengguna"
         }), 500

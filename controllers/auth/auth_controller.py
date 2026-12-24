@@ -3,7 +3,7 @@ import os
 import uuid
 import jwt
 from datetime import datetime, timedelta, timezone
-from flask import request, jsonify, current_app
+from flask import request, jsonify, current_app, g
 from dotenv import load_dotenv
 from extension import bcrypt
 from models import users
@@ -366,8 +366,16 @@ def login():
         }), 500
 
     # =====================================
-    # RESPONSE LOGIN BERHASIL
-    # =====================================
+# RESPONSE LOGIN BERHASIL
+# =====================================
+
+# Menyimpan identitas user untuk Activity Logger
+    g.current_user = {
+        "id_user": user["id_user"],
+        "nama_user": user["nama_user"],
+        "email": user["email"],
+        "role": user["role"]
+    }
 
     return jsonify({
         "status": "success",

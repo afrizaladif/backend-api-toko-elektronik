@@ -26,7 +26,10 @@ def create(
     endpoint,
     method,
     status_code,
-    ip_address
+    ip_address,
+    level="INFO",
+    execution_time=None,
+    error_message=None
 ):
     koneksi = None
     cursor = None
@@ -45,19 +48,25 @@ def create(
                 endpoint,
                 method,
                 status_code,
-                ip_address
+                level,
+                ip_address,
+                execution_time,
+                error_message
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
 
         data = (
             id_log,
             id_user,
-            aktivitas[:100],
-            endpoint[:255],
-            method[:10],
+            aktivitas[:255] if aktivitas else None,
+            endpoint[:255] if endpoint else None,
+            method[:10] if method else None,
             status_code,
-            ip_address[:45] if ip_address else None
+            level,
+            ip_address[:45] if ip_address else None,
+            execution_time,
+            error_message
         )
 
         cursor.execute(sql, data)
@@ -98,7 +107,10 @@ def get_all():
                 endpoint,
                 method,
                 status_code,
+                level,
                 ip_address,
+                execution_time,
+                error_message,
                 created_at
             FROM activity_logs
             ORDER BY created_at DESC
@@ -136,7 +148,10 @@ def get_by_user(id_user):
                 endpoint,
                 method,
                 status_code,
+                level,
                 ip_address,
+                execution_time,
+                error_message,
                 created_at
             FROM activity_logs
             WHERE id_user = %s
