@@ -426,3 +426,32 @@ def delete(id_produk):
                 "mungkin masih direferensikan tabel lain."
             )
         }, 409
+
+
+# ==========================================
+# DELETE SEMUA PRODUK (ADMIN)
+# ==========================================
+
+def delete_all():
+
+    try:
+        total = produk.delete_all()
+
+        return {
+            "message": f"Semua data produk berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Data produk tidak dapat dihapus semua karena masih "
+                    "digunakan oleh detail supply atau unit produk."
+                )
+            }, 409
+
+        return {
+            "message": "Gagal menghapus semua data produk"
+        }, 500

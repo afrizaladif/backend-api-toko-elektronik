@@ -64,3 +64,74 @@ admin_required = role_required("admin")
 # ==========================================
 
 customer_required = role_required("customer")
+
+
+# ==========================================
+# SELF OR ADMIN REQUIRED (JWT)
+# Admin boleh mengakses semua ID.
+# Customer hanya boleh mengakses ID miliknya sendiri.
+# ==========================================
+
+def self_or_admin_required(id_param="id_user", action="mengakses"):
+    """
+    Membatasi akses customer ke resource miliknya sendiri berdasarkan
+    parameter path (default: id_user). Admin tetap dapat mengakses semua.
+
+    JWT harus divalidasi terlebih dahulu oleh jwt_required.
+    """
+
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+
+            current_user = getattr(g, "current_user", None)
+
+            if not isinstance(current_user, dict):
+                return jsonify({
+                    "status": "error",
+                    "message": "User tidak terautentikasi."
+                }), 401
+
+            user_role = current_user.get("role")
+
+            if not isinstance(user_role, str):
+                return jsonify({
+                    "status": "error",
+                    "message": "Role pengguna tidak valid."
+                }), 403
+
+            # Admin bebas mengakses semua ID
+            if user_role.lower() == "admin":
+                return f(*args, **kwargs)
+
+            if user_role.lower() != "customer":
+                return jsonify({
+                    "status": "error",
+                    "message": "Akses ditolak: role pengguna tidak dikenali."
+                }), 403
+
+            target_id = kwargs.get(id_param)
+            current_id = (
+                current_user.get("id_user")
+                or current_user.get("user_id")
+                or current_user.get("sub")
+            )
+
+            if (
+                not target_id
+                or current_id is None
+                or str(target_id) != str(current_id)
+            ):
+                return jsonify({
+                    "status": "error",
+                    "message": (
+                        f"Akses ditolak: customer hanya dapat {action} "
+                        "data miliknya sendiri."
+                    )
+                }), 403
+
+            return f(*args, **kwargs)
+
+        return decorated
+
+    return decorator

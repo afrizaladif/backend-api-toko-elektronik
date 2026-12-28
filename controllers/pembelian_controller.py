@@ -167,3 +167,24 @@ def delete(id_pembelian):
         return {
             "message": "Pembelian tidak dapat dihapus karena mungkin masih memiliki detail pembelian."
         }, 409
+
+
+def delete_all():
+    try:
+        total = pembelian.delete_all()
+
+        return {
+            "message": f"Semua data pembelian berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Data pembelian tidak dapat dihapus semua karena masih "
+                    "memiliki detail pembelian."
+                )
+            }, 409
+
+        return {"message": "Gagal menghapus semua data pembelian"}, 500

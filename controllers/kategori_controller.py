@@ -107,3 +107,24 @@ def delete(id_kategori):
     kategori.delete(id_kategori)
 
     return {"message": "Kategori berhasil dihapus"}, 200
+
+
+def delete_all():
+    try:
+        total = kategori.delete_all()
+
+        return {
+            "message": f"Semua data kategori berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Data kategori tidak dapat dihapus semua karena masih "
+                    "digunakan oleh produk."
+                )
+            }, 409
+
+        return {"message": "Gagal menghapus semua data kategori"}, 500

@@ -362,6 +362,40 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Users
+      summary: Hapus semua pengguna
+      description: 'Khusus admin. Menghapus seluruh data pengguna tanpa perlu ID. Akun admin yang sedang login dipertahankan.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data pengguna berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data user berhasil dihapus (5 data). Akun admin yang sedang login dipertahankan.
+                terhapus: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/users/{id_user}:
     get:
       tags:
@@ -388,11 +422,13 @@ paths:
                   role: customer
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/ServerError'
-      description: 'Ambil pengguna berdasarkan ID.
+      description: 'Ambil pengguna berdasarkan ID. Customer hanya dapat melihat data miliknya sendiri.
 
 
         **Autentikasi:** Bearer JWT (admin atau customer).
@@ -431,13 +467,15 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
-      description: 'Ubah seluruh data pengguna.
+      description: 'Ubah seluruh data pengguna. Customer hanya dapat mengubah data miliknya sendiri.
 
 
         **Autentikasi:** Bearer JWT (admin atau customer).
@@ -476,13 +514,15 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
-      description: 'Ubah sebagian data pengguna.
+      description: 'Ubah sebagian data pengguna. Customer hanya dapat mengubah data miliknya sendiri.
 
 
         **Autentikasi:** Bearer JWT (admin atau customer).
@@ -592,6 +632,40 @@ paths:
                   diskon_produk: 5
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Produk
+      summary: Hapus semua produk
+      description: 'Khusus admin. Menghapus seluruh data produk tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data produk berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data produk berhasil dihapus (6 data).
+                terhapus: 5
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -828,6 +902,40 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Kategori
+      summary: Hapus semua kategori
+      description: 'Khusus admin. Menghapus seluruh data kategori tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data kategori berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data kategori berhasil dihapus (5 data).
+                terhapus: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/kategori/{id_kategori}:
     get:
       tags:
@@ -1025,6 +1133,40 @@ paths:
                   nama_merk: Sony
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Merk
+      summary: Hapus semua merk
+      description: 'Khusus admin. Menghapus seluruh data merk tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data merk berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data merk berhasil dihapus (5 data).
+                terhapus: 5
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1239,6 +1381,40 @@ paths:
                 message: Supplier berhasil ditambahkan
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Supplier
+      summary: Hapus semua supplier
+      description: 'Khusus admin. Menghapus seluruh data supplier tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data supplier berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data supplier berhasil dihapus (5 data).
+                terhapus: 5
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1465,6 +1641,40 @@ paths:
                 message: Data supply berhasil ditambahkan
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Supply
+      summary: Hapus semua supply
+      description: 'Khusus admin. Menghapus seluruh data supply tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data supply berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data supply berhasil dihapus (5 data).
+                terhapus: 5
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1702,6 +1912,40 @@ paths:
           $ref: '#/components/responses/ConflictPesan'
         '500':
           $ref: '#/components/responses/ServerErrorPesan'
+    delete:
+      tags:
+        - Detail Supply
+      summary: Hapus semua detail supply
+      description: 'Khusus admin. Menghapus seluruh data detail supply tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data detail supply berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pesan:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                pesan: Semua data detail supply berhasil dihapus (5 data).
+                terhapus: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/detail-supply/{id_detail_supply}:
     get:
       tags:
@@ -1929,6 +2173,40 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Unit Produk
+      summary: Hapus semua unit produk
+      description: 'Khusus admin. Menghapus seluruh data unit produk tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data unit produk berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data unit produk berhasil dihapus (5 data).
+                terhapus: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/unit_produk/{kode_serial}:
     get:
       tags:
@@ -2147,6 +2425,40 @@ paths:
                 message: Pembelian berhasil ditambahkan
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Pembelian
+      summary: Hapus semua pembelian
+      description: 'Khusus admin. Menghapus seluruh data pembelian tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data pembelian berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data pembelian berhasil dihapus (5 data).
+                terhapus: 5
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2383,6 +2695,40 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Detail Pembelian
+      summary: Hapus semua detail pembelian
+      description: 'Khusus admin. Menghapus seluruh data detail pembelian tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data detail pembelian berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                message: Semua data detail pembelian berhasil dihapus (5 data).
+                terhapus: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/detail_pembelian/{id_detail_pembelian}:
     get:
       tags:
@@ -2544,6 +2890,47 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
+  /api/admin/reset-data:
+    delete:
+      tags:
+        - Admin
+      summary: Hapus semua data
+      description: 'Khusus admin. Menghapus seluruh data master, transaksi, dan activity log dalam satu transaksi tanpa perlu ID. Akun admin yang sedang login dipertahankan.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+                  detail:
+                    type: object
+              example:
+                status: success
+                message: Semua data berhasil dihapus (42 baris). Akun admin yang sedang login dipertahankan.
+                terhapus: 42
+                detail:
+                  detail_pembelian: 5
+                  pembelian: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/activity-logs:
     get:
       tags:
@@ -2582,6 +2969,43 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Activity Log
+      summary: Hapus semua activity log
+      description: 'Khusus admin. Menghapus seluruh riwayat aktivitas API tanpa perlu ID.
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Semua data activity log berhasil dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  message:
+                    type: string
+                  terhapus:
+                    type: integer
+              example:
+                status: success
+                message: Semua activity log berhasil dihapus (25 data).
+                terhapus: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/activity-logs/user/{id_user}:
     get:
       tags:
@@ -2615,6 +3039,55 @@ paths:
                     endpoint: /api/produk
                     method: GET
                     status_code: 200
+                    ip_address: 127.0.0.1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/activity-logs/role/{role}:
+    get:
+      tags:
+        - Activity Log
+      summary: Ambil activity log berdasarkan role
+      description: 'Khusus admin.
+
+
+        **Autentikasi:** Bearer JWT (admin).
+
+        **Header:** `Authorization: Bearer <access_token>`'
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: role
+          in: path
+          required: true
+          description: Role pengguna (contoh admin atau customer)
+          schema:
+            type: string
+            maxLength: 20
+          example: admin
+      responses:
+        '200':
+          description: Daftar activity log berdasarkan role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLogResponse'
+              example:
+                status: success
+                message: Data activity log berdasarkan role berhasil diambil
+                jumlah: 1
+                data:
+                  - id_log: LOGA1B2C3D
+                    id_user: USR001
+                    role: admin
+                    aktivitas: Mengambil data berhasil
+                    endpoint: /api/produk
+                    method: GET
+                    status_code: 200
+                    level: INFO
                     ip_address: 127.0.0.1
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -3974,6 +4447,10 @@ components:
           type: string
           nullable: true
           example: USR001
+        role:
+          type: string
+          nullable: true
+          example: admin
         aktivitas:
           type: string
           example: Request API berhasil
@@ -3986,10 +4463,21 @@ components:
         status_code:
           type: integer
           example: 200
+        level:
+          type: string
+          example: INFO
         ip_address:
           type: string
           nullable: true
           example: 127.0.0.1
+        execution_time:
+          type: number
+          nullable: true
+          example: 0.012
+        error_message:
+          type: string
+          nullable: true
+          example: null
         created_at:
           type: string
           format: date-time

@@ -147,3 +147,24 @@ def delete(kode_serial):
         return {
             "message": "Unit produk tidak dapat dihapus karena mungkin masih digunakan dalam detail pembelian."
         }, 409
+
+
+def delete_all():
+    try:
+        total = unit_produk.delete_all()
+
+        return {
+            "message": f"Semua data unit produk berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Data unit produk tidak dapat dihapus semua karena "
+                    "masih digunakan dalam detail pembelian."
+                )
+            }, 409
+
+        return {"message": "Gagal menghapus semua data unit produk"}, 500

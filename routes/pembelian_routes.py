@@ -85,3 +85,14 @@ def patch(id_pembelian):
 @admin_required
 def delete(id_pembelian):
     return pembelian_controller.delete(id_pembelian)
+
+
+# ==========================================
+# DELETE SEMUA PEMBELIAN - ADMIN ONLY
+# ==========================================
+
+@pembelian_bp.route("/api/pembelian", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all():
+    return pembelian_controller.delete_all()

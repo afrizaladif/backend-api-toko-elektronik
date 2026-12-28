@@ -135,3 +135,19 @@ def delete(kode_serial):
     finally:
         cursor.close()
         connection.close()
+
+
+def delete_all():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("DELETE FROM unit_produk")
+        connection.commit()
+        return cursor.rowcount
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()

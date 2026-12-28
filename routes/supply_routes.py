@@ -91,3 +91,14 @@ def patch(id_supply):
 @admin_required
 def delete(id_supply):
     return supply_controller.delete(id_supply)
+
+
+# ==========================================
+# DELETE SEMUA SUPPLY - ADMIN ONLY (JWT)
+# ==========================================
+
+@supply_bp.route("/api/supply", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all():
+    return supply_controller.delete_all()

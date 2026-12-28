@@ -148,3 +148,24 @@ def delete(id_supplier):
         return {
             "message": "Supplier tidak dapat dihapus karena mungkin masih digunakan oleh tabel supply."
         }, 409
+
+
+def delete_all():
+    try:
+        total = supplier.delete_all()
+
+        return {
+            "message": f"Semua data supplier berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Data supplier tidak dapat dihapus semua karena masih "
+                    "digunakan oleh supply."
+                )
+            }, 409
+
+        return {"message": "Gagal menghapus semua data supplier"}, 500

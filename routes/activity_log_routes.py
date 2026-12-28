@@ -40,3 +40,27 @@ def get_all_activity_logs():
 @admin_required
 def get_activity_logs_by_user(id_user):
     return activity_log_controller.get_by_user(id_user)
+
+
+# ==========================================
+# GET ACTIVITY LOG BERDASARKAN ROLE
+# HANYA ADMIN
+# ==========================================
+
+@activity_log_bp.route("/role/<role>", methods=["GET"])
+@jwt_required
+@admin_required
+def get_activity_logs_by_role(role):
+    return activity_log_controller.get_by_role(role)
+
+
+# ==========================================
+# DELETE SEMUA ACTIVITY LOG
+# HANYA ADMIN
+# ==========================================
+
+@activity_log_bp.route("", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all_activity_logs():
+    return activity_log_controller.delete_all()

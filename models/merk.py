@@ -124,3 +124,19 @@ def delete(id_merk):
     finally:
         cursor.close()
         conn.close()
+
+
+def delete_all():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("DELETE FROM merk")
+        conn.commit()
+        return cursor.rowcount
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()

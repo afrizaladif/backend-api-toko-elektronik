@@ -89,3 +89,14 @@ def patch_detail_supply(id_detail_supply):
 @admin_required
 def delete_detail_supply(id_detail_supply):
     return detail_supply_controller.delete(id_detail_supply)
+
+
+# ==========================================
+# DELETE SEMUA DETAIL SUPPLY - ADMIN ONLY (JWT)
+# ==========================================
+
+@detail_supply_bp.route("/", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all_detail_supply():
+    return detail_supply_controller.delete_all()

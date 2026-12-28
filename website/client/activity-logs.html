@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Activity Log | CORS Testing Portal</title>
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/dashboard.css" />
+    <link rel="stylesheet" href="/static/css/activity-logs.css" />
+  </head>
+
+  <body>
+    <!-- NAVBAR -->
+    <header class="topbar">
+      <a href="/dashboard" class="brand" aria-label="ElectroShop Home">
+        <span class="brand-icon">E</span>
+        <span>Electro<span class="brand-highlight">Center.</span></span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="Navigasi utama">
+        <a href="/dashboard" class="nav-link">Dashboard</a>
+        <a
+          href="/activity-logs"
+          class="nav-link active"
+          id="activityLogNav"
+          data-admin-only
+          hidden
+        >
+          Activity Log
+        </a>
+      </nav>
+
+      <div class="user-menu">
+        <div class="user-chip">
+          <span class="user-avatar" aria-hidden="true">👤</span>
+          <span id="userName">Pengguna</span>
+        </div>
+
+        <button type="button" class="logout-button" id="logoutButton">
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <main class="logs-container">
+      <!-- PAGE HEADER -->
+      <section class="logs-hero">
+        <div class="logs-hero-copy">
+          <span class="eyebrow">AUDIT &amp; MONITORING</span>
+          <h1>Activity Log</h1>
+          <p>
+            Pantau seluruh aktivitas API yang tercatat oleh backend. Gunakan
+            pencarian dan filter untuk menemukan request tertentu.
+          </p>
+        </div>
+
+        <div class="logs-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            id="refreshLogsButton"
+          >
+            <span class="button-icon" aria-hidden="true">↻</span>
+            <span id="refreshLogsLabel">Muat Ulang</span>
+          </button>
+
+          <button type="button" class="danger-button" id="deleteAllLogsButton">
+            <span class="button-icon" aria-hidden="true">🗑</span>
+            Hapus Semua Log
+          </button>
+        </div>
+      </section>
+
+      <!-- ACCESS DENIED -->
+      <section class="card access-card" id="accessDenied" hidden>
+        <div class="access-icon" aria-hidden="true">🔒</div>
+        <h2>Akses Ditolak</h2>
+        <p>
+          Halaman Activity Log hanya dapat diakses oleh admin. Silakan kembali
+          ke dashboard atau login menggunakan akun admin.
+        </p>
+        <a href="/dashboard" class="primary-button access-button">
+          Kembali ke Dashboard
+        </a>
+      </section>
+
+      <!-- LOGS CONTENT -->
+      <div id="logsContent">
+        <!-- STATISTICS -->
+        <section class="log-stats" aria-label="Ringkasan activity log">
+          <article class="stat-card">
+            <span class="stat-label">Total Log</span>
+            <strong class="stat-value" id="statTotal">-</strong>
+            <span class="stat-note">Seluruh aktivitas tercatat</span>
+          </article>
+
+          <article class="stat-card stat-success">
+            <span class="stat-label">Info</span>
+            <strong class="stat-value" id="statSuccess">-</strong>
+            <span class="stat-note">Status 2xx / 3xx</span>
+          </article>
+
+          <article class="stat-card stat-warning">
+            <span class="stat-label">Warning</span>
+            <strong class="stat-value" id="statWarning">-</strong>
+            <span class="stat-note">Status 4xx</span>
+          </article>
+
+          <article class="stat-card stat-danger">
+            <span class="stat-label">Error</span>
+            <strong class="stat-value" id="statError">-</strong>
+            <span class="stat-note">Status 5xx</span>
+          </article>
+        </section>
+
+        <!-- LOG TABLE -->
+        <section class="card logs-card">
+          <div class="logs-card-header">
+            <div>
+              <span class="section-label">LOG ACTIVITY</span>
+              <h2>Riwayat Aktivitas API</h2>
+              <p id="logSummary">Memuat data activity log...</p>
+            </div>
+          </div>
+
+          <!-- FILTERS -->
+          <div class="logs-filters">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input
+                type="search"
+                id="searchLogs"
+                placeholder="Cari aktivitas, endpoint, user, role, atau IP..."
+                autocomplete="off"
+                aria-label="Cari activity log"
+              />
+            </div>
+
+            <input
+              type="search"
+              id="filterUserId"
+              placeholder="Cari ID User (contoh: USR001)"
+              autocomplete="off"
+              aria-label="Cari activity log berdasarkan ID user"
+            />
+
+            <select id="filterRole" aria-label="Filter role user">
+              <option value="">Semua Role</option>
+              <option value="admin">admin</option>
+              <option value="customer">customer</option>
+            </select>
+
+            <select id="filterMethod" aria-label="Filter HTTP method">
+              <option value="">Semua Method</option>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="PATCH">PATCH</option>
+              <option value="DELETE">DELETE</option>
+              <option value="OPTIONS">OPTIONS</option>
+            </select>
+
+            <select id="filterLevel" aria-label="Filter level log">
+              <option value="">Semua Level</option>
+              <option value="INFO">INFO</option>
+              <option value="WARNING">WARNING</option>
+              <option value="ERROR">ERROR</option>
+            </select>
+
+            <select id="filterStatus" aria-label="Filter status code">
+              <option value="">Semua Status</option>
+              <option value="2xx">2xx — Berhasil</option>
+              <option value="3xx">3xx — Redirect</option>
+              <option value="4xx">4xx — Client Error</option>
+              <option value="5xx">5xx — Server Error</option>
+            </select>
+          </div>
+
+          <!-- LOADING / EMPTY STATE -->
+          <div class="logs-state" id="logsState">
+            <div class="state-spinner" aria-hidden="true"></div>
+            <div>
+              <strong id="logsStateTitle">Memuat activity log...</strong>
+              <p id="logsStateDescription">
+                Mengambil data terbaru dari backend API.
+              </p>
+            </div>
+          </div>
+
+          <!-- TABLE -->
+          <div class="table-wrapper" id="logsTableWrapper" hidden>
+            <table class="logs-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Aktivitas</th>
+                  <th>Endpoint</th>
+                  <th>ID User</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Level</th>
+                  <th>Durasi</th>
+                  <th class="text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="logsTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- PAGINATION -->
+          <div class="logs-pagination" id="logsPagination" hidden>
+            <span class="pagination-info" id="paginationInfo"></span>
+
+            <div class="pagination-actions">
+              <button
+                type="button"
+                class="pagination-button"
+                id="prevPageButton"
+              >
+                ← Sebelumnya
+              </button>
+              <button
+                type="button"
+                class="pagination-button"
+                id="nextPageButton"
+              >
+                Berikutnya →
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- FOOTER -->
+      <footer class="dashboard-footer">
+        <div class="footer-brand">
+          <span class="footer-logo">C</span>
+          <span>CORS Testing Portal</span>
+        </div>
+
+        <p>Backend API Project</p>
+      </footer>
+    </main>
+
+    <!-- DETAIL LOG MODAL -->
+    <div class="modal-overlay" id="logDetailModal" hidden>
+      <div
+        class="modal-card detail-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detailModalTitle"
+      >
+        <div class="modal-header">
+          <div>
+            <span class="section-label">DETAIL LOG</span>
+            <h2 id="detailModalTitle">Informasi Aktivitas</h2>
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            id="closeDetailModal"
+            aria-label="Tutup detail log"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span>ID Log</span>
+            <strong id="detailIdLog">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>Waktu</span>
+            <strong id="detailWaktu">-</strong>
+          </div>
+
+          <div class="detail-item detail-wide">
+            <span>Aktivitas</span>
+            <strong id="detailAktivitas">-</strong>
+          </div>
+
+          <div class="detail-item detail-wide">
+            <span>Endpoint</span>
+            <strong id="detailEndpoint" class="detail-code">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>HTTP Method</span>
+            <strong id="detailMethod">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>Status Code</span>
+            <strong id="detailStatus">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>Level</span>
+            <strong id="detailLevel">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>Durasi</span>
+            <strong id="detailDuration">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>ID User</span>
+            <strong id="detailUser">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>Role</span>
+            <strong id="detailRole">-</strong>
+          </div>
+
+          <div class="detail-item">
+            <span>IP Address</span>
+            <strong id="detailIp">-</strong>
+          </div>
+
+          <div class="detail-item detail-wide" id="detailErrorRow" hidden>
+            <span>Pesan Error</span>
+            <strong id="detailError" class="detail-error">-</strong>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="secondary-button" id="closeDetailButton">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DELETE ALL LOGS MODAL -->
+    <div class="modal-overlay" id="deleteLogsModal" hidden>
+      <div
+        class="modal-card delete-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="deleteModalTitle"
+      >
+        <div class="delete-modal-icon" aria-hidden="true">🗑</div>
+        <h2 id="deleteModalTitle">Hapus Semua Activity Log?</h2>
+        <p>
+          Seluruh riwayat aktivitas API akan dihapus permanen dan tidak dapat
+          dikembalikan. Request penghapusan ini sendiri akan tetap tercatat
+          sebagai log baru.
+        </p>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            id="cancelDeleteLogs"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            class="danger-button"
+            id="confirmDeleteLogs"
+          >
+            Ya, Hapus Semua
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div class="logs-toast" id="logsToast" role="status" hidden></div>
+
+    <!-- JAVASCRIPT -->
+    <script src="/static/js/activity-logs.js"></script>
+    <script src="/static/js/session.js"></script>
+  </body>
+</html>

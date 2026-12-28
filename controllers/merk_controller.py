@@ -226,3 +226,27 @@ def delete(id_merk):
                 "digunakan oleh data produk."
             )
         }), 409
+
+
+# DELETE: Menghapus semua data merk
+def delete_all():
+    try:
+        total = merk.delete_all()
+
+        return jsonify({
+            "message": f"Semua data merk berhasil dihapus ({total} data).",
+            "terhapus": total
+        }), 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return jsonify({
+                "message": (
+                    "Data merk tidak dapat dihapus semua karena masih "
+                    "digunakan oleh produk."
+                )
+            }), 409
+
+        return jsonify({
+            "message": "Gagal menghapus semua data merk."
+        }), 500

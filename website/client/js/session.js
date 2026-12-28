@@ -38,8 +38,32 @@ function loadUserInfo() {
     userNameElement.textContent = 'Pengguna';
   }
 }
+function loadRoleNavigation() {
+  const adminOnlyLinks = document.querySelectorAll('[data-admin-only]');
+
+  if (!adminOnlyLinks.length) return;
+
+  try {
+    const storedUser = localStorage.getItem('user');
+    const userData = storedUser ? JSON.parse(storedUser) : null;
+    const user = userData?.user || userData?.data || userData;
+
+    if (user && user.role === 'admin') {
+      adminOnlyLinks.forEach((link) => {
+        link.hidden = false;
+      });
+    } else {
+      adminOnlyLinks.forEach((link) => link.remove());
+    }
+  } catch (error) {
+    console.error('Gagal membaca role pengguna:', error);
+    adminOnlyLinks.forEach((link) => link.remove());
+  }
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   loadUserInfo();
+  loadRoleNavigation();
 });
 
 // ======================================

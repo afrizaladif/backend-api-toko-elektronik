@@ -83,3 +83,14 @@ def patch(id_kategori):
 @admin_required
 def delete(id_kategori):
     return kategori_controller.delete(id_kategori)
+
+
+# ==========================================
+# DELETE SEMUA KATEGORI - ADMIN ONLY (JWT)
+# ==========================================
+
+@kategori_bp.route("/api/kategori", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all():
+    return kategori_controller.delete_all()

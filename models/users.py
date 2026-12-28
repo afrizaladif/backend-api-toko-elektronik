@@ -456,3 +456,27 @@ def delete(id_user):
     finally:
         cursor.close()
         connection.close()
+
+
+def delete_all(exclude_id=None):
+    connection = get_connection()
+    cursor = connection.cursor(buffered=True)
+
+    try:
+        if exclude_id:
+            cursor.execute(
+                "DELETE FROM users WHERE id_user != %s",
+                (exclude_id,)
+            )
+        else:
+            cursor.execute("DELETE FROM users")
+
+        affected_rows = cursor.rowcount
+        connection.commit()
+        return affected_rows
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()

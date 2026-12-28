@@ -174,3 +174,26 @@ def delete(id_detail_supply):
         return jsonify({
             "pesan": "Gagal menghapus data detail supply. Periksa relasi dengan tabel lain."
         }), 400
+
+
+def delete_all():
+    try:
+        total = detail_supply.delete_all()
+
+        return jsonify({
+            "pesan": f"Semua data detail supply berhasil dihapus ({total} data).",
+            "terhapus": total
+        }), 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return jsonify({
+                "pesan": (
+                    "Data detail supply tidak dapat dihapus semua karena "
+                    "masih digunakan oleh unit produk."
+                )
+            }), 409
+
+        return jsonify({
+            "pesan": "Gagal menghapus semua data detail supply."
+        }), 500

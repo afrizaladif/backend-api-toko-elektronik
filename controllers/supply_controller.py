@@ -154,3 +154,24 @@ def delete(id_supply):
         return {
             "message": "Data supply tidak dapat dihapus karena mungkin masih memiliki detail supply."
         }, 409
+
+
+def delete_all():
+    try:
+        total = supply.delete_all()
+
+        return {
+            "message": f"Semua data supply berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Data supply tidak dapat dihapus semua karena masih "
+                    "memiliki detail supply."
+                )
+            }, 409
+
+        return {"message": "Gagal menghapus semua data supply"}, 500

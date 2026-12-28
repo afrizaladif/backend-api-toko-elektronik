@@ -194,3 +194,18 @@ def delete(id_detail_pembelian):
         return {
             "message": "Detail pembelian tidak dapat dihapus."
         }, 409
+
+
+def delete_all():
+    try:
+        total = detail_pembelian.delete_all()
+
+        return {
+            "message": f"Semua data detail pembelian berhasil dihapus ({total} data).",
+            "terhapus": total
+        }, 200
+
+    except Exception:
+        return {
+            "message": "Gagal menghapus semua data detail pembelian"
+        }, 500

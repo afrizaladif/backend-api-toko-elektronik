@@ -153,3 +153,19 @@ def delete(id_detail_supply):
     finally:
         cursor.close()
         conn.close()
+
+
+def delete_all():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("DELETE FROM detail_supply")
+        conn.commit()
+        return cursor.rowcount
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()

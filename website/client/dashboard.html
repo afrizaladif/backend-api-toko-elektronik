@@ -20,16 +20,29 @@
   <body>
     <!-- NAVBAR -->
     <header class="topbar">
-      <div class="topbar-brand">
-        <a href="#" class="brand" aria-label="ElectroShop Home">
-          <span class="brand-icon">E</span>
+      <a href="/dashboard" class="brand" aria-label="ElectroShop Home">
+        <span class="brand-icon">E</span>
+        <span>Electro<span class="brand-highlight">Center.</span></span>
+      </a>
 
-          <span> Electro<span class="brand-highlight">Center.</span> </span>
+      <nav class="topbar-nav" aria-label="Navigasi utama">
+        <a href="/dashboard" class="nav-link active">Dashboard</a>
+        <a
+          href="/activity-logs"
+          class="nav-link"
+          id="activityLogNav"
+          data-admin-only
+          hidden
+        >
+          Activity Log
         </a>
-      </div>
+      </nav>
 
       <div class="user-menu">
-        <span id="userName">Pengguna</span>
+        <div class="user-chip">
+          <span class="user-avatar" aria-hidden="true">👤</span>
+          <span id="userName">Pengguna</span>
+        </div>
 
         <button type="button" class="logout-button" id="logoutButton">
           Logout
@@ -40,14 +53,12 @@
     <main class="dashboard-container">
       <!-- PAGE HEADER -->
       <section class="welcome-section">
-        <div>
-          <span class="eyebrow">API SECURITY TOOL</span>
-
+        <div class="welcome-copy">
+          <span class="eyebrow">API TESTING TOOL</span>
           <h1>CORS Testing Dashboard</h1>
-
           <p>
-            Lakukan pengujian komunikasi lintas origin antara frontend dan
-            backend API menggunakan berbagai HTTP Method.
+            Uji komunikasi frontend dan backend API dengan mudah. Pilih
+            endpoint, pilih method, lalu kirim request dan lihat hasilnya.
           </p>
         </div>
 
@@ -58,11 +69,10 @@
       </section>
 
       <!-- CONNECTION INFORMATION -->
-      <section class="info-grid">
+      <section class="info-grid" aria-label="Informasi koneksi">
         <div class="info-card">
           <div class="info-icon blue-icon">🌐</div>
-
-          <div>
+          <div class="info-content">
             <span>Frontend Origin</span>
             <strong id="frontendOrigin">Memuat origin...</strong>
           </div>
@@ -70,8 +80,7 @@
 
         <div class="info-card">
           <div class="info-icon purple-icon">⚡</div>
-
-          <div>
+          <div class="info-content">
             <span>Backend API</span>
             <strong>127.0.0.1:5000</strong>
           </div>
@@ -79,167 +88,284 @@
 
         <div class="info-card">
           <div class="info-icon green-icon">🔒</div>
-
-          <div>
+          <div class="info-content">
             <span>Status Autentikasi</span>
             <strong class="authenticated">Authenticated</strong>
           </div>
         </div>
       </section>
 
-      <!-- REQUEST CONFIGURATION -->
-      <section class="card">
-        <div class="section-heading">
-          <div>
-            <span class="section-label">API CONNECTION</span>
-
-            <h2>Backend Connection</h2>
-
-            <p>Tentukan endpoint dan HTTP Method yang ingin diuji.</p>
-          </div>
-
-          <div class="section-tag">REQUEST CONFIGURATION</div>
-        </div>
-
-        <form id="corsForm">
-          <!-- ENDPOINT -->
-          <div class="form-group">
-            <label for="endpoint">API Endpoint</label>
-
-            <div class="input-wrapper">
-              <span class="input-icon">↗</span>
-
-              <input
-                type="url"
-                id="endpoint"
-                name="endpoint"
-                value="http://127.0.0.1:5000/api/produk"
-                placeholder="Masukkan URL endpoint API"
-                required
-              />
+      <!-- WORKSPACE -->
+      <div class="workspace-grid">
+        <!-- REQUEST CONFIGURATION -->
+        <section class="card request-card">
+          <div class="card-heading">
+            <div>
+              <span class="section-label">REQUEST BUILDER</span>
+              <h2>Konfigurasi Request</h2>
+              <p>Lengkapi tiga langkah berikut untuk menyusun request API.</p>
             </div>
 
-            <small> Masukkan alamat endpoint backend yang ingin diuji. </small>
+            <span class="section-tag" id="requestTag">REST API</span>
           </div>
 
-          <!-- METHOD -->
-          <div class="form-group">
-            <label for="method">HTTP Method</label>
+          <form id="corsForm" novalidate>
+            <!-- STEP 1: ENDPOINT & METHOD -->
+            <div class="form-block">
+              <div class="field-heading">
+                <span class="step-number">1</span>
+                <label for="endpoint">Pilih Endpoint &amp; HTTP Method</label>
+              </div>
 
-            <select id="method" name="method">
-              <option value="GET">GET - Mengambil Data</option>
-              <option value="POST">POST - Menambahkan Data</option>
-              <option value="PUT">PUT - Mengganti Data</option>
-              <option value="PATCH">PATCH - Memperbarui Sebagian Data</option>
-              <option value="DELETE">DELETE - Menghapus Data</option>
-            </select>
-          </div>
+              <div class="sub-field endpoint-field">
+                <div class="select-wrapper">
+                  <span class="select-icon">↗</span>
+                  <select id="endpoint" name="endpoint" required>
+                    <!-- Opsi endpoint diisi otomatis oleh cors.js -->
+                  </select>
+                </div>
 
-          <!-- REQUEST BODY -->
-          <div class="form-group" id="bodyGroup">
-            <div class="label-row">
-              <label for="requestBody">Request Body</label>
+                <small>
+                  Pilih endpoint API yang ingin diuji tanpa perlu mengetik URL.
+                </small>
+              </div>
 
-              <span class="json-badge">JSON</span>
+              <div class="method-picker-wrap">
+                <div
+                  class="method-picker"
+                  id="methodPicker"
+                  role="group"
+                  aria-label="Pilih HTTP Method"
+                >
+                  <button
+                    type="button"
+                    class="method-option"
+                    data-method="GET"
+                    aria-pressed="false"
+                  >
+                    GET
+                  </button>
+                  <button
+                    type="button"
+                    class="method-option"
+                    data-method="POST"
+                    aria-pressed="false"
+                  >
+                    POST
+                  </button>
+                  <button
+                    type="button"
+                    class="method-option"
+                    data-method="PUT"
+                    aria-pressed="false"
+                  >
+                    PUT
+                  </button>
+                  <button
+                    type="button"
+                    class="method-option"
+                    data-method="PATCH"
+                    aria-pressed="false"
+                  >
+                    PATCH
+                  </button>
+                  <button
+                    type="button"
+                    class="method-option"
+                    data-method="DELETE"
+                    aria-pressed="false"
+                  >
+                    DELETE
+                  </button>
+                </div>
+
+                <select id="method" name="method" class="visually-hidden" required>
+                  <!-- Opsi method diisi otomatis sesuai endpoint -->
+                </select>
+
+                <small id="methodHint">
+                  Method menyesuaikan endpoint yang dipilih.
+                </small>
+              </div>
             </div>
 
-            <textarea
-              id="requestBody"
-              name="requestBody"
-              rows="8"
-              spellcheck="false"
-              placeholder='{
-    "nama_produk": "Laptop",
-    "harga_jual": 10000000
-}'
-            ></textarea>
+            <!-- STEP 2: REQUEST DETAILS -->
+            <div class="form-block">
+              <div class="field-heading">
+                <span class="step-number">2</span>
+                <span class="field-label">Lengkapi Detail Request</span>
+              </div>
 
-            <small> Isi data JSON untuk metode POST, PUT, atau PATCH. </small>
-          </div>
+              <!-- LIVE ENDPOINT PREVIEW -->
+              <div class="endpoint-preview" id="endpointPreview">
+                <div class="endpoint-preview-top">
+                  <span class="preview-label">Target Request</span>
+                  <span class="method-badge get" id="endpointMethodBadge"
+                    >GET</span
+                  >
+                </div>
 
-          <!-- REQUEST BUTTON -->
-          <div class="form-footer">
-            <div class="request-note">
-              <span class="note-dot"></span>
-              Request akan dikirim langsung ke backend API.
+                <code id="resolvedEndpoint"
+                  >http://127.0.0.1:5000/api/produk</code
+                >
+
+                <p id="endpointDescription">
+                  Mengambil seluruh data produk yang tersedia.
+                </p>
+              </div>
+
+              <!-- PATH PARAMETER -->
+              <div class="sub-field" id="paramGroup" hidden>
+                <div class="label-row">
+                  <label for="pathParam" id="paramLabel">ID Data</label>
+                  <span class="param-badge">PATH</span>
+                </div>
+
+                <div class="input-wrapper">
+                  <span class="input-icon">#</span>
+                  <input
+                    type="text"
+                    id="pathParam"
+                    name="pathParam"
+                    placeholder="Masukkan ID"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <small id="paramHelp"></small>
+              </div>
+
+              <!-- REQUEST BODY -->
+              <div class="sub-field" id="bodyGroup" hidden>
+                <div class="label-row">
+                  <label for="requestBody">Request Body</label>
+
+                  <div class="label-actions">
+                    <button
+                      type="button"
+                      class="example-button"
+                      id="fillExampleButton"
+                    >
+                      Isi Contoh
+                    </button>
+                    <span class="json-badge">JSON</span>
+                  </div>
+                </div>
+
+                <textarea
+                  id="requestBody"
+                  name="requestBody"
+                  rows="8"
+                  spellcheck="false"
+                  placeholder=""
+                ></textarea>
+
+                <small id="bodyHint">
+                  Isi data JSON untuk metode POST, PUT, atau PATCH.
+                </small>
+              </div>
             </div>
 
-            <button type="submit" id="testButton" class="primary-button">
-              <span>Kirim Request</span>
-              <span class="button-arrow">→</span>
+            <!-- STEP 3: AUTHENTICATION -->
+            <div class="form-block auth-block">
+              <div class="field-heading token-heading">
+                <span class="step-number">3</span>
+                <span class="field-label">Autentikasi Otomatis</span>
+
+                <span class="auth-pill">
+                  <span class="note-dot" aria-hidden="true"></span>
+                  Bearer Token
+                </span>
+              </div>
+
+              <p class="auth-info">
+                Token JWT dari sesi login dikirim otomatis melalui header
+                <code>Authorization: Bearer &lt;token&gt;</code> pada setiap
+                request.
+              </p>
+            </div>
+
+            <!-- REQUEST BUTTON -->
+            <div class="form-footer">
+              <div class="request-note">
+                <span class="note-dot"></span>
+                <span>Request dikirim langsung ke backend API.</span>
+              </div>
+
+              <button type="submit" id="testButton" class="primary-button">
+                <span id="buttonLabel">Kirim Request</span>
+                <span class="button-arrow">→</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- RESPONSE DETAILS -->
+        <section class="card response-card">
+          <div class="section-heading">
+            <div>
+              <span class="section-label">RESPONSE MONITOR</span>
+              <h2>Hasil Response</h2>
+              <p>Lihat status, waktu respons, dan isi data dari backend.</p>
+            </div>
+
+            <div class="live-badge">
+              <span class="live-dot"></span>
+              Live Response
+            </div>
+          </div>
+
+          <!-- RESULT STATUS -->
+          <div
+            id="result"
+            class="result neutral"
+            role="status"
+            aria-live="polite"
+          >
+            <div class="result-indicator"></div>
+
+            <div>
+              <strong>Belum Ada Pengujian</strong>
+              <p>
+                Pilih endpoint dan HTTP Method, lalu klik Kirim Request untuk
+                memulai pengujian.
+              </p>
+            </div>
+          </div>
+
+          <!-- RESPONSE INFORMATION -->
+          <div class="response-info-grid">
+            <div class="response-info">
+              <span>HTTP Status</span>
+              <strong id="httpStatus">-</strong>
+            </div>
+
+            <div class="response-info" id="responseTimeCard">
+              <span>Response Time</span>
+              <strong id="responseTime">-</strong>
+            </div>
+
+            <div class="response-info">
+              <span>HTTP Method</span>
+              <strong id="usedMethod">-</strong>
+            </div>
+          </div>
+
+          <!-- RESPONSE BODY -->
+          <div class="response-body-heading">
+            <div>
+              <h3>Response Body</h3>
+              <p>Data yang dikembalikan oleh backend API.</p>
+            </div>
+
+            <button type="button" id="copyResponseButton" class="copy-button">
+              Salin Response
             </button>
           </div>
-        </form>
-      </section>
 
-      <!-- RESPONSE DETAILS -->
-      <section class="card response-card">
-        <div class="section-heading">
-          <div>
-            <span class="section-label">REQUEST MONITOR</span>
-
-            <h2>Response Details</h2>
-
-            <p>Informasi hasil komunikasi frontend dengan backend API.</p>
-          </div>
-
-          <div class="live-badge">
-            <span class="live-dot"></span>
-            Live Response
-          </div>
-        </div>
-
-        <!-- RESULT STATUS -->
-        <div
-          id="result"
-          class="result neutral"
-          role="status"
-          aria-live="polite"
-        >
-          <div class="result-indicator"></div>
-
-          <div>
-            <strong>Belum Ada Pengujian</strong>
-
-            <p>
-              Pilih HTTP Method dan klik Mulai Pengujian CORS untuk memulai
-              pengujian.
-            </p>
-          </div>
-        </div>
-
-        <!-- RESPONSE INFORMATION -->
-        <div class="response-info-grid">
-          <div class="response-info">
-            <span>HTTP Status</span>
-            <strong id="httpStatus">-</strong>
-          </div>
-
-          <div class="response-info" id="responseTimeCard">
-            <span>Response Time</span>
-            <strong id="responseTime">-</strong>
-          </div>
-
-          <div class="response-info">
-            <span>HTTP Method</span>
-            <strong id="usedMethod">-</strong>
-          </div>
-        </div>
-
-        <!-- RESPONSE BODY -->
-        <div class="response-body-heading">
-          <div>
-            <h3>Response Body</h3>
-            <p>Data yang dikembalikan oleh backend API.</p>
-          </div>
-
-          <button type="button" id="copyResponseButton" class="copy-button">
-            Salin Response
-          </button>
-        </div>
-
-        <pre id="response" class="response-output">Belum ada respons.</pre>
-      </section>
+          <pre id="response" class="response-output">Belum ada respons.</pre>
+        </section>
+      </div>
 
       <!-- FOOTER -->
       <footer class="dashboard-footer">

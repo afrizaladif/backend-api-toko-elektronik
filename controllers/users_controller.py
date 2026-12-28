@@ -371,3 +371,45 @@ def delete(id_user):
                 "Terjadi kesalahan saat menghapus user"
             )
         }, 500
+
+
+# =====================================
+# DELETE SEMUA USER (KECUALI ADMIN AKTIF)
+# =====================================
+
+def delete_all():
+
+    try:
+        from flask import g
+
+        current_user = getattr(g, "current_user", None) or {}
+        current_admin_id = (
+            current_user.get("id_user")
+            or current_user.get("id")
+        )
+
+        total = users.delete_all(exclude_id=current_admin_id)
+
+        return {
+            "message": (
+                "Semua data user berhasil dihapus "
+                f"({total} data). Akun admin yang sedang login dipertahankan."
+            ),
+            "terhapus": total
+        }, 200
+
+    except Exception as e:
+
+        print("ERROR DELETE ALL USER:", repr(e))
+
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "User tidak dapat dihapus semua karena masih "
+                    "memiliki data terkait"
+                )
+            }, 409
+
+        return {
+            "message": "Terjadi kesalahan saat menghapus semua user"
+        }, 500

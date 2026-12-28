@@ -1,4 +1,4 @@
-import { API_URL, METHODS_WITH_ID, METHODS_WITH_BODY } from './config.js';
+import { API_URL, METHODS_WITH_ID, METHODS_WITH_BODY } from './config.js?v=3';
 
 // =====================================
 // KIRIM REQUEST API

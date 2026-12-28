@@ -105,3 +105,18 @@ def delete(id_detail_pembelian):
     return detail_pembelian_controller.delete(
         id_detail_pembelian
     )
+
+
+# ==========================================
+# DELETE SEMUA DETAIL PEMBELIAN
+# ADMIN ONLY (JWT)
+# ==========================================
+
+@detail_pembelian_bp.route(
+    "/api/detail_pembelian",
+    methods=["DELETE"]
+)
+@jwt_required
+@admin_required
+def delete_all():
+    return detail_pembelian_controller.delete_all()

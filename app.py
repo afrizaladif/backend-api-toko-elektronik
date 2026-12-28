@@ -33,6 +33,7 @@ from routes.detail_supply_routes import detail_supply_bp
 from routes.merk_routes import merk_bp
 from routes.kategori_routes import kategori_bp
 from routes.activity_log_routes import activity_log_bp
+from routes.admin_data_routes import admin_data_bp
 
 # ==========================================
 # IMPORT ROUTES AUTENTIKASI
@@ -109,6 +110,7 @@ app.register_blueprint(detail_supply_bp)
 app.register_blueprint(merk_bp)
 app.register_blueprint(kategori_bp)
 app.register_blueprint(activity_log_bp)
+app.register_blueprint(admin_data_bp)
 
 
 # ==========================================
@@ -130,6 +132,15 @@ def register_page():
 @app.route("/dashboard", methods=["GET"])
 def dashboard_page():
     return render_template("dashboard.html")
+
+# ==========================================
+# FRONTEND - HALAMAN ACTIVITY LOG
+# ==========================================
+
+@app.route("/activity-logs", methods=["GET"])
+@app.route("/logs", methods=["GET"])
+def activity_logs_page():
+    return render_template("activity-logs.html")
 
 # ==========================================
 # REGISTRASI BLUEPRINT AUTENTIKASI

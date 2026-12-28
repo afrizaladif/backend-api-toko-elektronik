@@ -77,3 +77,15 @@ def patch_merk(id_merk):
 @admin_required
 def delete_merk(id_merk):
     return merk_controller.delete(id_merk)
+
+
+# ==========================================
+# DELETE SEMUA MERK - ADMIN ONLY (JWT)
+# ==========================================
+
+@merk_bp.route("", methods=["DELETE"])
+@merk_bp.route("/", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all_merk():
+    return merk_controller.delete_all()

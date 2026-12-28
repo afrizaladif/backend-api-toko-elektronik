@@ -124,3 +124,19 @@ def delete(id_pembelian):
     finally:
         cursor.close()
         connection.close()
+
+
+def delete_all():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("DELETE FROM pembelian")
+        connection.commit()
+        return cursor.rowcount
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()

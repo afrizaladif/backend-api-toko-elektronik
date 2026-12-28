@@ -65,3 +65,12 @@ def patch(id_produk):
 @admin_required
 def delete(id_produk):
     return produk_controller.delete(id_produk)
+
+
+# DELETE semua produk
+# Admin: JWT + Role Admin
+@produk_bp.route("/api/produk", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all():
+    return produk_controller.delete_all()

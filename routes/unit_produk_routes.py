@@ -91,3 +91,14 @@ def patch(kode_serial):
 @admin_required
 def delete(kode_serial):
     return unit_produk_controller.delete(kode_serial)
+
+
+# ==========================================
+# DELETE SEMUA UNIT PRODUK - ADMIN ONLY (JWT)
+# ==========================================
+
+@unit_produk_bp.route("/api/unit_produk", methods=["DELETE"])
+@jwt_required
+@admin_required
+def delete_all():
+    return unit_produk_controller.delete_all()

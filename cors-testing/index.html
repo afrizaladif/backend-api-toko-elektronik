@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+
+    <title>Client Dashboard | ElectroShop API Testing</title>
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="./style.css?v=3" />
+  </head>
+
+  <body>
+    <!-- =====================================
+         TOPBAR
+    ====================================== -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="./cors_test.html" class="brand" aria-label="ElectroShop Home">
+          <span class="brand-icon">E</span>
+          <span>Electro<span class="brand-highlight">Shop.</span></span>
+        </a>
+
+        <div class="topbar-right">
+          <span class="topbar-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            External API Client
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- =====================================
+           PAGE HEADING
+      ====================================== -->
+      <section class="page-heading">
+        <div class="page-heading-copy">
+          <span class="eyebrow">DEVELOPER TOOLS</span>
+          <h1>Client Dashboard</h1>
+          <p>
+            Uji komunikasi antara frontend eksternal (port 5001) dan backend
+            ElectroShop (port 5000). Karena port 5001 adalah origin berbeda
+            yang tidak terdaftar di whitelist CORS backend, request dari
+            halaman ini akan diblokir oleh browser.
+          </p>
+        </div>
+
+        <div class="heading-badge">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          API Testing Environment
+        </div>
+      </section>
+
+      <!-- =====================================
+           CONNECTION OVERVIEW
+      ====================================== -->
+      <section class="info-grid" aria-label="Informasi koneksi">
+        <article class="info-card">
+          <div class="info-icon blue-icon" aria-hidden="true">⚡</div>
+          <div class="info-content">
+            <span>Backend API</span>
+            <strong id="apiEndpoint">http://127.0.0.1:5000/api/produk</strong>
+          </div>
+        </article>
+
+        <article class="info-card">
+          <div class="info-icon purple-icon" aria-hidden="true">🌐</div>
+          <div class="info-content">
+            <span>Frontend Origin</span>
+            <strong id="frontendOrigin">Memuat origin...</strong>
+          </div>
+        </article>
+
+        <article class="info-card">
+          <div class="info-icon green-icon" aria-hidden="true">📡</div>
+          <div class="info-content">
+            <span>Status Koneksi</span>
+            <strong class="connection-status">
+              <span class="status-dot" id="statusDot"></span>
+              <span id="connectionStatus" role="status" aria-live="polite">
+                Belum melakukan request
+              </span>
+            </strong>
+          </div>
+        </article>
+      </section>
+
+      <!-- =====================================
+           CORS EXPECTATION NOTICE
+      ====================================== -->
+      <div class="cors-alert" role="note">
+        <span class="cors-alert-icon" aria-hidden="true">⚠</span>
+        <div>
+          <strong>Origin 5001 tidak diizinkan oleh backend (CORS)</strong>
+          <p>
+            Frontend berjalan di <code>http://127.0.0.1:5001</code>, sedangkan
+            backend hanya mengizinkan origin tertentu yang terdaftar pada
+            konfigurasi CORS. Browser akan memblokir pembacaan response dan
+            panel Hasil Response akan menampilkan error CORS. Ini adalah hasil
+            yang diharapkan untuk pengujian lintas origin.
+          </p>
+        </div>
+      </div>
+
+      <!-- =====================================
+           WORKSPACE
+      ====================================== -->
+      <div class="workspace-grid">
+        <!-- =====================================
+             REQUEST BUILDER
+        ====================================== -->
+        <section class="card request-card">
+          <div class="card-heading">
+            <div>
+              <span class="section-label">REQUEST BUILDER</span>
+              <h2>Konfigurasi Request</h2>
+              <p>Lengkapi tiga langkah berikut untuk menyusun request API.</p>
+            </div>
+
+            <span class="section-tag">/api/produk</span>
+          </div>
+
+          <form id="requestForm" novalidate>
+            <!-- STEP 1: METHOD -->
+            <div class="form-block">
+              <div class="field-heading">
+                <span class="step-number">1</span>
+                <label for="httpMethod">Pilih HTTP Method</label>
+              </div>
+
+              <div
+                class="method-picker"
+                id="methodPicker"
+                role="group"
+                aria-label="Pilih HTTP Method"
+              >
+                <button
+                  type="button"
+                  class="method-option active"
+                  data-method="GET"
+                  aria-pressed="true"
+                >
+                  GET
+                </button>
+                <button
+                  type="button"
+                  class="method-option"
+                  data-method="POST"
+                  aria-pressed="false"
+                >
+                  POST
+                </button>
+                <button
+                  type="button"
+                  class="method-option"
+                  data-method="PUT"
+                  aria-pressed="false"
+                >
+                  PUT
+                </button>
+                <button
+                  type="button"
+                  class="method-option"
+                  data-method="PATCH"
+                  aria-pressed="false"
+                >
+                  PATCH
+                </button>
+                <button
+                  type="button"
+                  class="method-option"
+                  data-method="DELETE"
+                  aria-pressed="false"
+                >
+                  DELETE
+                </button>
+              </div>
+
+              <select id="httpMethod" class="visually-hidden" aria-label="HTTP Method">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+
+              <small id="methodDescription">
+                GET mengambil daftar produk dari backend.
+              </small>
+            </div>
+
+            <!-- STEP 2: REQUEST DETAILS -->
+            <div class="form-block">
+              <div class="field-heading">
+                <span class="step-number">2</span>
+                <span class="field-label">Lengkapi Detail Request</span>
+              </div>
+
+              <!-- Live endpoint preview -->
+              <div class="endpoint-preview" id="endpointPreview" data-method="GET">
+                <div class="endpoint-preview-top">
+                  <span class="preview-label">Target Request</span>
+                  <span class="method-badge get" id="endpointMethodBadge">GET</span>
+                </div>
+
+                <code id="requestUrl">http://127.0.0.1:5000/api/produk</code>
+
+                <p id="endpointDescription">
+                  Mengambil seluruh data produk yang tersedia.
+                </p>
+              </div>
+
+              <!-- Product ID -->
+              <div class="sub-field hidden" id="productIdGroup">
+                <label for="productId">ID Produk</label>
+
+                <input
+                  type="text"
+                  id="productId"
+                  placeholder="Contoh: PRD001"
+                  autocomplete="off"
+                />
+
+                <small>
+                  Wajib untuk method PUT, PATCH, dan DELETE. ID akan ditambahkan
+                  ke URL request.
+                </small>
+              </div>
+
+              <!-- Request body -->
+              <div class="sub-field hidden" id="requestBodyGroup">
+                <div class="label-row">
+                  <label for="requestBody">Request Body</label>
+
+                  <div class="label-actions">
+                    <button
+                      type="button"
+                      class="example-btn"
+                      id="fillExampleBtn"
+                    >
+                      Isi Contoh
+                    </button>
+                    <span class="json-badge">JSON</span>
+                  </div>
+                </div>
+
+                <textarea
+                  id="requestBody"
+                  spellcheck="false"
+                  placeholder=""
+                ></textarea>
+
+                <small id="requestBodyHint">
+                  Masukkan data JSON sesuai field yang diterima backend.
+                </small>
+              </div>
+            </div>
+
+            <!-- STEP 3: TOKEN -->
+            <div class="form-block token-block">
+              <div class="field-heading token-heading">
+                <span class="step-number">3</span>
+                <label for="jwtToken">JWT Access Token</label>
+
+                <button
+                  type="button"
+                  class="text-btn"
+                  id="toggleTokenBtn"
+                  aria-pressed="false"
+                >
+                  Tampilkan
+                </button>
+              </div>
+
+              <input
+                type="password"
+                id="jwtToken"
+                placeholder="Tempel access token dari hasil login"
+                autocomplete="off"
+              />
+
+              <small>
+                Endpoint <code>/api/produk</code> membutuhkan autentikasi.
+                Token dikirim melalui header
+                <code>Authorization: Bearer &lt;token&gt;</code> dan dapat
+                memicu preflight CORS.
+              </small>
+            </div>
+
+            <!-- Validation feedback -->
+            <div
+              id="requestFeedback"
+              class="feedback hidden"
+              role="alert"
+              aria-live="assertive"
+            ></div>
+
+            <!-- Footer -->
+            <div class="form-footer">
+              <div class="request-note">
+                <span class="note-dot" aria-hidden="true"></span>
+                <span>Request dikirim langsung ke backend API.</span>
+              </div>
+
+              <button type="submit" id="sendRequestBtn" class="send-btn">
+                Kirim Request →
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- =====================================
+             RESPONSE MONITOR
+        ====================================== -->
+        <section class="card response-card">
+          <div class="card-heading">
+            <div>
+              <span class="section-label">RESPONSE MONITOR</span>
+              <h2>Hasil Response</h2>
+              <p>Lihat status, waktu respons, dan isi data dari backend.</p>
+            </div>
+
+            <span class="live-badge">
+              <span class="live-dot" aria-hidden="true"></span>
+              Live Response
+            </span>
+          </div>
+
+          <!-- Result banner -->
+          <div
+            id="resultBanner"
+            class="result-banner neutral"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="result-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="resultTitle">Belum ada request</strong>
+              <p id="resultMessage">
+                Pilih method dan lengkapi detail request di panel sebelah kiri,
+                lalu klik Kirim Request.
+              </p>
+            </div>
+          </div>
+
+          <!-- Response metadata -->
+          <div class="response-meta-grid">
+            <div class="response-meta-card">
+              <span>HTTP Method</span>
+              <strong id="responseMethod">-</strong>
+            </div>
+
+            <div class="response-meta-card">
+              <span>Response Time</span>
+              <strong id="responseTime">-</strong>
+            </div>
+
+            <div class="response-meta-card">
+              <span>HTTP Status</span>
+              <strong id="httpStatus">Menunggu request</strong>
+            </div>
+          </div>
+
+          <!-- Response body -->
+          <div class="response-body-heading">
+            <div>
+              <h3>Response Body</h3>
+              <p>Data yang dikembalikan oleh backend API.</p>
+            </div>
+
+            <button type="button" id="copyResponseBtn" class="copy-btn">
+              Salin Response
+            </button>
+          </div>
+
+          <pre id="responseOutput" class="response-output">Belum ada response dari server.</pre>
+
+          <!-- CORS notice -->
+          <div class="notice">
+            <strong>Catatan Pengujian CORS</strong>
+            <p>
+              Frontend berjalan pada port 5001 dan backend API berjalan pada
+              port 5000. Keduanya origin berbeda, dan origin 5001 tidak
+              terdaftar pada whitelist CORS backend. Browser akan memblokir
+              response dengan error CORS; request dengan Authorization atau
+              Content-Type JSON juga memicu preflight OPTIONS yang ditolak.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- =====================================
+           PRODUCTS
+      ====================================== -->
+      <section class="products-section">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">OUR COLLECTION</span>
+            <h2>Daftar Produk</h2>
+            <p class="section-description">
+              Data produk yang berhasil diperoleh dari backend API.
+            </p>
+          </div>
+
+          <div class="products-actions">
+            <span class="product-count" id="productCount">0 Produk</span>
+            <button type="button" id="reloadProductsBtn" class="secondary-btn">
+              Muat Produk (GET)
+            </button>
+          </div>
+        </div>
+
+        <div id="productContainer" class="product-grid" aria-live="polite">
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">▦</div>
+            <h3>Belum Ada Data Produk</h3>
+            <p>
+              Pilih GET pada HTTP Method lalu klik Kirim Request, atau tekan
+              tombol Muat Produk (GET). Pastikan JWT Access Token sudah diisi.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================
+         FOOTER
+    ====================================== -->
+    <footer>
+      <p>© 2026 ElectroShop Client · External API Testing</p>
+    </footer>
+
+    <!-- =====================================
+         JAVASCRIPT
+    ====================================== -->
+    <script type="module" src="./js/main.js?v=3"></script>
+  </body>
+</html>

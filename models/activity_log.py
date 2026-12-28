@@ -101,19 +101,21 @@ def get_all():
 
         sql = """
             SELECT
-                id_log,
-                id_user,
-                aktivitas,
-                endpoint,
-                method,
-                status_code,
-                level,
-                ip_address,
-                execution_time,
-                error_message,
-                created_at
-            FROM activity_logs
-            ORDER BY created_at DESC
+                a.id_log,
+                a.id_user,
+                u.role,
+                a.aktivitas,
+                a.endpoint,
+                a.method,
+                a.status_code,
+                a.level,
+                a.ip_address,
+                a.execution_time,
+                a.error_message,
+                a.created_at
+            FROM activity_logs a
+            LEFT JOIN users u ON u.id_user = a.id_user
+            ORDER BY a.created_at DESC
         """
 
         cursor.execute(sql)
@@ -142,25 +144,102 @@ def get_by_user(id_user):
 
         sql = """
             SELECT
-                id_log,
-                id_user,
-                aktivitas,
-                endpoint,
-                method,
-                status_code,
-                level,
-                ip_address,
-                execution_time,
-                error_message,
-                created_at
-            FROM activity_logs
-            WHERE id_user = %s
-            ORDER BY created_at DESC
+                a.id_log,
+                a.id_user,
+                u.role,
+                a.aktivitas,
+                a.endpoint,
+                a.method,
+                a.status_code,
+                a.level,
+                a.ip_address,
+                a.execution_time,
+                a.error_message,
+                a.created_at
+            FROM activity_logs a
+            LEFT JOIN users u ON u.id_user = a.id_user
+            WHERE a.id_user = %s
+            ORDER BY a.created_at DESC
         """
 
         cursor.execute(sql, (id_user,))
 
         return cursor.fetchall()
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if koneksi:
+            koneksi.close()
+
+
+# ==========================================
+# MENGAMBIL ACTIVITY LOG BERDASARKAN ROLE
+# ==========================================
+
+def get_by_role(role):
+    koneksi = None
+    cursor = None
+
+    try:
+        koneksi = get_connection()
+        cursor = koneksi.cursor(dictionary=True)
+
+        sql = """
+            SELECT
+                a.id_log,
+                a.id_user,
+                u.role,
+                a.aktivitas,
+                a.endpoint,
+                a.method,
+                a.status_code,
+                a.level,
+                a.ip_address,
+                a.execution_time,
+                a.error_message,
+                a.created_at
+            FROM activity_logs a
+            LEFT JOIN users u ON u.id_user = a.id_user
+            WHERE LOWER(u.role) = LOWER(%s)
+            ORDER BY a.created_at DESC
+        """
+
+        cursor.execute(sql, (role,))
+
+        return cursor.fetchall()
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if koneksi:
+            koneksi.close()
+
+
+# ==========================================
+# MENGHAPUS SEMUA ACTIVITY LOG
+# ==========================================
+
+def delete_all():
+    koneksi = None
+    cursor = None
+
+    try:
+        koneksi = get_connection()
+        cursor = koneksi.cursor()
+
+        cursor.execute("DELETE FROM activity_logs")
+        total = cursor.rowcount
+        koneksi.commit()
+
+        return total
+
+    except Exception:
+        if koneksi:
+            koneksi.rollback()
+        raise
 
     finally:
         if cursor:

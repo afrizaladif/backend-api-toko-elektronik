@@ -100,7 +100,9 @@ export function showFetchError(
     responseTime.textContent = `${duration} ms`;
   }
 
-  responseOutput.textContent = `REQUEST GAGAL
+  responseOutput.textContent = `REQUEST GAGAL / DIBLOKIR BROWSER
+
+Kemungkinan penyebab: origin belum diizinkan backend (CORS) atau backend tidak aktif.
 
 Detail Request
 
@@ -109,7 +111,7 @@ Endpoint     : ${endpoint}
 Origin       : ${window.location.origin}
 Error Code   : FETCH_ERROR
 Error Message: ${error.message || 'Failed to fetch'}
-HTTP Status  : Tidak tersedia`;
+HTTP Status  : Tidak tersedia (response tidak dapat dibaca browser)`;
 
   console.error('API Request Error:', error);
 }
