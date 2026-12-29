@@ -66,7 +66,7 @@ def validate_text(field, value, max_length):
 
     # Menolak karakter pembentuk markup HTML
     if "<" in value or ">" in value:
-        return f"{field} tidak boleh mengandung markup HTML"
+        return f"{field} mengandung karakter yang tidak diperbolehkan."
 
     # Menolak karakter kontrol
     if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):

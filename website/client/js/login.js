@@ -84,7 +84,7 @@ function showMessage(type, message) {
   if (!loginMessage) return;
 
   loginMessage.className = `message ${type}`;
-  loginMessage.textContent = message;
+  loginMessage.textContent = String(message);
 }
 
 // ======================================
@@ -156,6 +156,11 @@ if (!loginForm || !loginButton || !loginMessage) {
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
 
+    if (!emailInput || !passwordInput) {
+      showMessage('error', 'Form login tidak lengkap.');
+      return;
+    }
+
     const email = emailInput.value.trim();
     const password = passwordInput.value;
 
@@ -208,7 +213,6 @@ if (!loginForm || !loginButton || !loginMessage) {
           waktuTunggu = `${retryAfter} detik`;
         } else {
           const menit = Math.ceil(retryAfter / 60);
-
           waktuTunggu = `${menit} menit`;
         }
 
@@ -300,53 +304,72 @@ const passwordInput = document.getElementById('password');
 const togglePassword = document.getElementById('togglePassword');
 
 // ======================================
-// IKON MATA TERBUKA
+// MEMBUAT IKON SVG SECARA AMAN
 // ======================================
 
-const eyeOpen = `
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="20" height="20"
-     viewBox="0 0 24 24"
-     fill="none"
-     stroke="currentColor"
-     stroke-width="2"
-     stroke-linecap="round"
-     stroke-linejoin="round">
-  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
-  <circle cx="12" cy="12" r="3"/>
-</svg>
-`;
+function createEyeIcon(isHidden) {
+  const namespace = 'http://www.w3.org/2000/svg';
 
-// ======================================
-// IKON MATA TERTUTUP
-// ======================================
+  const svg = document.createElementNS(namespace, 'svg');
 
-const eyeClosed = `
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="20" height="20"
-     viewBox="0 0 24 24"
-     fill="none"
-     stroke="currentColor"
-     stroke-width="2"
-     stroke-linecap="round"
-     stroke-linejoin="round">
-  <path d="m3 3 18 18"/>
-  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
-  <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7s-3.6 7-10 7c-1.4 0-2.7-.3-3.8-.8"/>
-</svg>
-`;
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+
+  const paths = isHidden
+    ? [
+        [
+          'path',
+          {
+            d: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z',
+          },
+        ],
+        ['circle', { cx: '12', cy: '12', r: '3' }],
+      ]
+    : [
+        ['path', { d: 'm3 3 18 18' }],
+        ['path', { d: 'M10.6 10.6a2 2 0 0 0 2.8 2.8' }],
+        [
+          'path',
+          {
+            d: 'M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7s-3.6 7-10 7c-1.4 0-2.7-.3-3.8-.8',
+          },
+        ],
+      ];
+
+  paths.forEach(([tag, attributes]) => {
+    const element = document.createElementNS(namespace, tag);
+
+    Object.entries(attributes).forEach(([key, value]) => {
+      element.setAttribute(key, value);
+    });
+
+    svg.appendChild(element);
+  });
+
+  return svg;
+}
 
 // ======================================
 // EVENT TOGGLE PASSWORD
 // ======================================
 
 if (passwordInput && togglePassword) {
+  // Ikon awal: mata terbuka
+  togglePassword.replaceChildren(createEyeIcon(false));
+
   togglePassword.addEventListener('click', function () {
     const isHidden = passwordInput.type === 'password';
 
     passwordInput.type = isHidden ? 'text' : 'password';
 
-    this.innerHTML = isHidden ? eyeClosed : eyeOpen;
+    // Mengganti ikon tanpa menggunakan innerHTML
+    this.replaceChildren(createEyeIcon(isHidden));
 
     this.setAttribute(
       'aria-label',

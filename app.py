@@ -79,6 +79,38 @@ register_activity_logger(app)
 
 
 # ==========================================
+# CONTENT SECURITY POLICY (CSP)
+# ==========================================
+# Hanya sumber daya same-origin yang diizinkan untuk script.
+# Font Google tetap diizinkan agar tampilan frontend tidak rusak.
+# Swagger UI memiliki kebijakan CSP khusus di docs/swagger.py.
+APP_CONTENT_SECURITY_POLICY = {
+    "default-src": ["'self'"],
+    "script-src": ["'self'"],
+    "style-src": [
+        "'self'",
+        "https://fonts.googleapis.com"
+    ],
+    "font-src": [
+        "'self'",
+        "https://fonts.gstatic.com"
+    ],
+    "img-src": [
+        "'self'",
+        "data:"
+    ],
+    "connect-src": [
+        "'self'",
+        "http://127.0.0.1:5000",
+        "http://localhost:5000"
+    ],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
+    "frame-ancestors": ["'none'"]
+}
+
+# ==========================================
 # SECURITY HEADERS
 # ==========================================
 Talisman(
@@ -87,9 +119,9 @@ Talisman(
     strict_transport_security=False,
     frame_options="DENY",
     x_content_type_options=True,
-    referrer_policy="no-referrer"
+    referrer_policy="no-referrer",
+    content_security_policy=APP_CONTENT_SECURITY_POLICY
 )
-
 # ==========================================
 # KEBIJAKAN CSP KHUSUS HALAMAN SWAGGER UI
 # ==========================================

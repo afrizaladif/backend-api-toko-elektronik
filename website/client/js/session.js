@@ -30,14 +30,19 @@ function loadUserInfo() {
       user.email ||
       localStorage.getItem('user_email');
 
-    userNameElement.textContent = namaPengguna || 'Pengguna';
+    userNameElement.textContent = String(namaPengguna || 'Pengguna');
 
-    console.log('Informasi pengguna:', user);
+    console.log('Informasi pengguna berhasil dimuat.');
   } catch (error) {
     console.error('Gagal membaca data pengguna:', error);
     userNameElement.textContent = 'Pengguna';
   }
 }
+
+// ======================================
+// NAVIGASI BERDASARKAN ROLE
+// ======================================
+
 function loadRoleNavigation() {
   const adminOnlyLinks = document.querySelectorAll('[data-admin-only]');
 
@@ -61,6 +66,10 @@ function loadRoleNavigation() {
   }
 }
 
+// ======================================
+// INISIALISASI INFORMASI PENGGUNA
+// ======================================
+
 document.addEventListener('DOMContentLoaded', function () {
   loadUserInfo();
   loadRoleNavigation();
@@ -74,6 +83,24 @@ const SESSION_LOGIN_URL = '/';
 
 let jwtLogoutTimer = null;
 let isLoggingOut = false;
+
+// ======================================
+// MEMBUAT ELEMEN HTML SECARA AMAN
+// ======================================
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+
+  if (className) {
+    element.className = className;
+  }
+
+  if (text !== undefined && text !== null) {
+    element.textContent = String(text);
+  }
+
+  return element;
+}
 
 // ======================================
 // MENGHAPUS SESI
@@ -103,6 +130,49 @@ function manualLogout() {
 }
 
 // ======================================
+// MEMBUAT POPUP SESSION EXPIRED
+// ======================================
+
+function createSessionExpiredModal() {
+  const overlay = createElement('div');
+  overlay.id = 'sessionExpiredModal';
+
+  const modal = createElement('div', 'session-modal');
+
+  const heading = createElement('h2', '', 'Sesi Login Berakhir');
+
+  const message = createElement('p');
+  message.id = 'sessionExpiredMessage';
+
+  const security = createElement('div', 'session-security');
+
+  const icon = createElement('i', 'fa-solid fa-shield-halved');
+
+  const securityText = createElement(
+    'span',
+    '',
+    'Keamanan akun tetap terlindungi.',
+  );
+
+  security.append(icon, securityText);
+
+  const loginButton = createElement('button', '', 'Login Kembali');
+
+  loginButton.type = 'button';
+  loginButton.id = 'sessionLoginButton';
+
+  loginButton.addEventListener('click', () => {
+    window.location.replace(SESSION_LOGIN_URL);
+  });
+
+  modal.append(heading, message, security, loginButton);
+
+  overlay.appendChild(modal);
+
+  return overlay;
+}
+
+// ======================================
 // POPUP SESSION EXPIRED
 // ======================================
 
@@ -118,28 +188,10 @@ function logoutExpiredSession(message) {
 
   clearUserSession();
 
-  // Cegah popup duplikat
   let overlay = document.getElementById('sessionExpiredModal');
 
   if (!overlay) {
-    overlay = document.createElement('div');
-
-    overlay.id = 'sessionExpiredModal';
-
-    overlay.innerHTML = `
-            <div class="session-modal">
-                <h2>Sesi Login Berakhir</h2>
-                <p id="sessionExpiredMessage"></p>
-                <div class="session-security">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    <span>Keamanan akun tetap terlindungi.</span>
-                </div>
-                <button type="button" id="sessionLoginButton">
-                    Login Kembali
-                </button>
-            </div>
-        `;
-
+    overlay = createSessionExpiredModal();
     document.body.appendChild(overlay);
   }
 
@@ -154,18 +206,6 @@ function logoutExpiredSession(message) {
   overlay.hidden = false;
 
   document.body.style.overflow = 'hidden';
-
-  const loginButton = document.getElementById('sessionLoginButton');
-
-  if (loginButton) {
-    loginButton.addEventListener(
-      'click',
-      () => {
-        window.location.replace(SESSION_LOGIN_URL);
-      },
-      { once: true },
-    );
-  }
 }
 
 // ======================================
@@ -193,7 +233,6 @@ function readJwtPayload(token) {
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch (error) {
     console.error('Gagal membaca JWT:', error);
-
     return null;
   }
 }
@@ -243,7 +282,6 @@ function scheduleJwtLogout() {
 
   if (!token) {
     logoutExpiredSession();
-
     return;
   }
 
@@ -259,7 +297,6 @@ function scheduleJwtLogout() {
 
   if (remainingTime <= 0) {
     logoutExpiredSession();
-
     return;
   }
 
@@ -321,8 +358,71 @@ window.addEventListener('pageshow', () => {
 });
 
 // ======================================
-// LOGOUT MANUAL
+// MEMBUAT POPUP KONFIRMASI LOGOUT
 // ======================================
+
+function createLogoutConfirmModal() {
+  const overlay = createElement('div', 'logout-modal');
+  overlay.id = 'logoutConfirmModal';
+
+  const content = createElement('div', 'logout-modal-content');
+
+  const heading = createElement('h2', '', 'Konfirmasi Logout');
+
+  const paragraph = createElement(
+    'p',
+    '',
+    'Apakah kamu yakin ingin keluar dari akun ini?',
+  );
+
+  const actions = createElement('div', 'logout-modal-actions');
+
+  const cancelButton = createElement('button', '', 'Batal');
+
+  cancelButton.type = 'button';
+  cancelButton.id = 'cancelLogout';
+
+  const confirmButton = createElement('button', '', 'Ya, Logout');
+
+  confirmButton.type = 'button';
+  confirmButton.id = 'confirmLogout';
+
+  // Tombol Batal
+  cancelButton.addEventListener('click', () => {
+    overlay.remove();
+  });
+
+  // Tombol Konfirmasi Logout
+  confirmButton.addEventListener('click', () => {
+    manualLogout();
+  });
+
+  actions.append(cancelButton, confirmButton);
+
+  content.append(heading, paragraph, actions);
+
+  overlay.appendChild(content);
+
+  // Tutup ketika klik area luar popup
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) {
+      overlay.remove();
+    }
+  });
+
+  // Tutup menggunakan Escape
+  const handleEscape = (event) => {
+    if (event.key === 'Escape') {
+      overlay.remove();
+      document.removeEventListener('keydown', handleEscape);
+    }
+  };
+
+  document.addEventListener('keydown', handleEscape);
+
+  return overlay;
+}
+
 // ======================================
 // LOGOUT MANUAL DENGAN POPUP
 // ======================================
@@ -336,58 +436,16 @@ document.addEventListener('DOMContentLoaded', () => {
     event.preventDefault();
 
     // Cegah popup duplikat
-    if (document.getElementById('logoutConfirmModal')) return;
+    if (document.getElementById('logoutConfirmModal')) {
+      return;
+    }
 
-    // Buat overlay popup
-    const overlay = document.createElement('div');
-    overlay.id = 'logoutConfirmModal';
-    overlay.className = 'logout-modal';
-
-    overlay.innerHTML = `
-      <div class="logout-modal-content">
-        <h2>Konfirmasi Logout</h2>
-        <p>Apakah kamu yakin ingin keluar dari akun ini?</p>
-        <div class="logout-modal-actions">
-          <button type="button" id="cancelLogout">
-            Batal
-          </button>
-          <button type="button" id="confirmLogout">
-            Ya, Logout
-          </button>
-        </div>
-      </div>
-    `;
+    const overlay = createLogoutConfirmModal();
 
     document.body.appendChild(overlay);
-
-    // Tombol Batal
-    document.getElementById('cancelLogout').addEventListener('click', () => {
-      overlay.remove();
-    });
-
-    // Tombol Konfirmasi Logout
-    document.getElementById('confirmLogout').addEventListener('click', () => {
-      manualLogout();
-    });
-
-    // Tutup ketika klik area luar popup
-    overlay.addEventListener('click', (event) => {
-      if (event.target === overlay) {
-        overlay.remove();
-      }
-    });
-
-    // Tutup menggunakan Escape
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        overlay.remove();
-        document.removeEventListener('keydown', handleEscape);
-      }
-    };
-
-    document.addEventListener('keydown', handleEscape);
   });
 });
+
 // ======================================
 // CEK PERUBAHAN SESI DARI TAB LAIN
 // ======================================
