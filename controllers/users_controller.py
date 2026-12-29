@@ -1,8 +1,9 @@
 
 import re
 
-from flask import request, g
+from flask import request, g, current_app
 from models import users
+from utils.sanitizer import sanitize_text
 
 
 # =====================================
@@ -12,9 +13,23 @@ from models import users
 FIELDS = {
     "nama_user": 100,
     "email": 100,
-    "password": 255,
+    "password": 72,
     "no_telepon": 20
 }
+
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 72
+
+
+# =====================================
+# HELPER RESPONSE
+# =====================================
+
+def error_response(message, status_code):
+    return {
+        "status": "error",
+        "message": message
+    }, status_code
 
 
 # =====================================
@@ -31,12 +46,13 @@ def validate_id_user(id_user):
     if not id_user or len(id_user) > 20:
         return False
 
-    return bool(re.fullmatch(r"[A-Za-z0-9_-]+", id_user))
+    return bool(
+        re.fullmatch(r"[A-Za-z0-9_-]+", id_user)
+    )
 
 
 # =====================================
-# MEMBERSIHKAN DATA USER
-# PASSWORD TIDAK BOLEH DIKIRIM KE CLIENT
+# MENGHILANGKAN PASSWORD DARI RESPONSE
 # =====================================
 
 def public_user(data):
@@ -45,7 +61,10 @@ def public_user(data):
         return {
             key: value
             for key, value in data.items()
-            if key not in ("password", "password_hash")
+            if key not in (
+                "password",
+                "password_hash"
+            )
         }
 
     return data
@@ -70,12 +89,23 @@ def normalize_data(data):
 
     normalized = data.copy()
 
+    # Password tidak disanitasi atau di-strip.
+    # Karakter khusus dan spasi tetap dipertahankan.
     for field in ("nama_user", "email", "no_telepon"):
-        if field in normalized and isinstance(normalized[field], str):
-            normalized[field] = normalized[field].strip()
 
-    # Password tidak di-strip agar karakter
-    # spasi yang sengaja digunakan tetap dipertahankan.
+        if field in normalized:
+
+            if not isinstance(normalized[field], str):
+                continue
+
+            normalized[field] = sanitize_text(
+                normalized[field]
+            )
+
+    # Email disimpan dalam huruf kecil.
+    if "email" in normalized:
+        normalized["email"] = normalized["email"].lower()
+
     return normalized
 
 
@@ -88,18 +118,20 @@ def validate_nama_user(value):
     if not isinstance(value, str):
         return "nama_user harus berupa teks"
 
-    value = value.strip()
-
     if not value:
         return "nama_user tidak boleh kosong"
 
     if len(value) > FIELDS["nama_user"]:
         return "nama_user maksimal 100 karakter"
 
-    # Mengizinkan huruf Unicode, spasi, titik,
-    # apostrof, dan tanda hubung.
-    # Menolak HTML tag dan karakter khusus lainnya.
-    if not re.fullmatch(r"[^\W\d_][\w .'-]*", value, re.UNICODE):
+    # Mengizinkan huruf Unicode, angka, spasi,
+    # titik, apostrof, dan tanda hubung.
+    # Menolak tag HTML dan karakter yang tidak valid.
+    if not re.fullmatch(
+        r"[^\W\d_][\w .'-]*",
+        value,
+        re.UNICODE
+    ):
         return "nama_user mengandung karakter yang tidak valid"
 
     if re.search(r"[\x00-\x1F\x7F]", value):
@@ -117,16 +149,12 @@ def validate_email(value):
     if not isinstance(value, str):
         return "email harus berupa teks"
 
-    value = value.strip()
-
     if not value:
         return "email tidak boleh kosong"
 
     if len(value) > FIELDS["email"]:
         return "email maksimal 100 karakter"
 
-    # Format email sederhana:
-    # nama@domain.com
     email_pattern = (
         r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+"
         r"@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"
@@ -153,18 +181,21 @@ def validate_password(value):
     if not value:
         return "password tidak boleh kosong"
 
-    if len(value) > FIELDS["password"]:
-        return "password maksimal 255 karakter"
+    if len(value) < MIN_PASSWORD_LENGTH:
+        return "Password minimal 8 karakter"
 
-    # Batas input bcrypt adalah 72 byte.
-    if len(value.encode("utf-8")) > 72:
+    if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
         return "Password maksimal 72 byte"
 
-    if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):
+    # Password boleh mengandung karakter khusus,
+    # termasuk <, >, tanda kutip, dan spasi.
+    # Password tidak disanitasi.
+    if re.search(
+        r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]",
+        value
+    ):
         return "Password mengandung karakter kontrol yang tidak valid"
 
-    # Password boleh mengandung karakter khusus,
-    # termasuk karakter < dan >.
     return None
 
 
@@ -177,21 +208,21 @@ def validate_no_telepon(value):
     if not isinstance(value, str):
         return "no_telepon harus berupa teks"
 
-    value = value.strip()
-
     if not value:
         return "no_telepon tidak boleh kosong"
 
     if len(value) > FIELDS["no_telepon"]:
         return "no_telepon maksimal 20 karakter"
 
-    # Mengizinkan angka, tanda +, tanda kurung,
-    # spasi, dan tanda hubung.
     if not re.fullmatch(r"[0-9+() -]+", value):
         return "Nomor telepon mengandung karakter yang tidak valid"
 
-    if not re.search(r"\d", value):
-        return "Nomor telepon harus mengandung angka"
+    jumlah_digit = sum(
+        char.isdigit() for char in value
+    )
+
+    if not 8 <= jumlah_digit <= 15:
+        return "Nomor telepon harus terdiri dari 8 sampai 15 angka"
 
     return None
 
@@ -205,7 +236,7 @@ def validate(data, required_fields):
     if not isinstance(data, dict):
         return "Body harus berupa JSON object"
 
-    # Menolak field yang tidak dikenal
+    # Menolak field yang tidak dikenal.
     unknown = set(data.keys()) - set(FIELDS.keys())
 
     if unknown:
@@ -214,7 +245,7 @@ def validate(data, required_fields):
             + ", ".join(sorted(unknown))
         )
 
-    # Memeriksa field wajib
+    # Memeriksa field wajib.
     for field in required_fields:
 
         if field not in data:
@@ -250,7 +281,6 @@ def validate(data, required_fields):
 def get_all():
 
     try:
-
         data = users.get_all()
 
         return {
@@ -258,13 +288,15 @@ def get_all():
             "data": public_users(data)
         }, 200
 
-    except Exception as e:
+    except Exception:
+        current_app.logger.exception(
+            "ERROR GET ALL USERS"
+        )
 
-        print("ERROR GET ALL USERS:", repr(e))
-
-        return {
-            "message": "Terjadi kesalahan pada server"
-        }, 500
+        return error_response(
+            "Terjadi kesalahan pada server",
+            500
+        )
 
 
 # =====================================
@@ -274,31 +306,34 @@ def get_all():
 def get_by_id(id_user):
 
     if not validate_id_user(id_user):
-        return {
-            "message": "ID user tidak valid"
-        }, 400
+        return error_response(
+            "ID user tidak valid",
+            400
+        )
 
     try:
-
         data = users.get_by_id(id_user)
 
         if data is None:
-            return {
-                "message": "User tidak ditemukan"
-            }, 404
+            return error_response(
+                "User tidak ditemukan",
+                404
+            )
 
         return {
             "message": "Data user berhasil diambil",
             "data": public_user(data)
         }, 200
 
-    except Exception as e:
+    except Exception:
+        current_app.logger.exception(
+            "ERROR GET USER"
+        )
 
-        print("ERROR GET USER:", repr(e))
-
-        return {
-            "message": "Terjadi kesalahan pada server"
-        }, 500
+        return error_response(
+            "Terjadi kesalahan pada server",
+            500
+        )
 
 
 # =====================================
@@ -310,25 +345,29 @@ def create():
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return {
-            "message": "Body harus berupa JSON object"
-        }, 400
+        return error_response(
+            "Body harus berupa JSON object",
+            400
+        )
 
-    # Semua field wajib saat registrasi
+    # Semua field wajib saat registrasi.
     error = validate(data, list(FIELDS.keys()))
 
     if error:
-        return {
-            "message": error
-        }, 400
-
-    # Normalisasi data
-    data = normalize_data(data)
+        return error_response(error, 400)
 
     try:
+        # Normalisasi data teks.
+        data = normalize_data(data)
+
+        # Validasi ulang setelah normalisasi.
+        error = validate(data, list(FIELDS.keys()))
+
+        if error:
+            return error_response(error, 400)
 
         # Password dikirim ke model.
-        # Hashing tetap dilakukan di models/users.py.
+        # Hashing dilakukan di models/users.py.
         user_data = {
             field: data[field]
             for field in FIELDS
@@ -349,25 +388,27 @@ def create():
             }
         }, 201
 
-    except ValueError as e:
+    except ValueError as error:
+        return error_response(
+            str(error),
+            400
+        )
 
-        return {
-            "message": str(e)
-        }, 400
+    except Exception as error:
+        current_app.logger.exception(
+            "ERROR CREATE USER"
+        )
 
-    except Exception as e:
+        if getattr(error, "errno", None) == 1062:
+            return error_response(
+                "Email sudah digunakan",
+                409
+            )
 
-        print("ERROR CREATE USER:", repr(e))
-
-        # MySQL duplicate entry
-        if getattr(e, "errno", None) == 1062:
-            return {
-                "message": "Email sudah digunakan"
-            }, 409
-
-        return {
-            "message": "Gagal menambahkan user"
-        }, 500
+        return error_response(
+            "Gagal menambahkan user",
+            500
+        )
 
 
 # =====================================
@@ -377,23 +418,26 @@ def create():
 def update(id_user, partial=False):
 
     if not validate_id_user(id_user):
-        return {
-            "message": "ID user tidak valid"
-        }, 400
+        return error_response(
+            "ID user tidak valid",
+            400
+        )
 
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return {
-            "message": "Body harus berupa JSON object"
-        }, 400
+        return error_response(
+            "Body harus berupa JSON object",
+            400
+        )
 
     if not data:
-        return {
-            "message": "Kirim data yang ingin diperbarui"
-        }, 400
+        return error_response(
+            "Kirim data yang ingin diperbarui",
+            400
+        )
 
-    # PUT wajib mengirim semua field.
+    # PUT wajib mengirim seluruh field.
     # PATCH hanya memvalidasi field yang dikirim.
     required_fields = (
         list(data.keys())
@@ -404,22 +448,26 @@ def update(id_user, partial=False):
     error = validate(data, required_fields)
 
     if error:
-        return {
-            "message": error
-        }, 400
-
-    # Normalisasi data
-    update_data = normalize_data(data)
+        return error_response(error, 400)
 
     try:
+        # Normalisasi data teks.
+        update_data = normalize_data(data)
 
-        # Memeriksa keberadaan user
+        # Validasi ulang setelah normalisasi.
+        error = validate(update_data, required_fields)
+
+        if error:
+            return error_response(error, 400)
+
+        # Memeriksa keberadaan user.
         existing = users.get_by_id(id_user)
 
         if existing is None:
-            return {
-                "message": "User tidak ditemukan"
-            }, 404
+            return error_response(
+                "User tidak ditemukan",
+                404
+            )
 
         if partial:
 
@@ -433,37 +481,41 @@ def update(id_user, partial=False):
             # Model menangani hashing password.
             users.update(id_user, update_data)
 
-        # Mengambil data terbaru setelah perubahan
+        # Mengambil data terbaru setelah perubahan.
         updated_user = users.get_by_id(id_user)
 
         if updated_user is None:
-            return {
-                "message": "Data user tidak ditemukan setelah diperbarui"
-            }, 404
+            return error_response(
+                "Data user tidak ditemukan setelah diperbarui",
+                404
+            )
 
         return {
             "message": "Data user berhasil diperbarui",
             "data": public_user(updated_user)
         }, 200
 
-    except ValueError as e:
+    except ValueError as error:
+        return error_response(
+            str(error),
+            400
+        )
 
-        return {
-            "message": str(e)
-        }, 400
+    except Exception as error:
+        current_app.logger.exception(
+            "ERROR UPDATE USER"
+        )
 
-    except Exception as e:
+        if getattr(error, "errno", None) == 1062:
+            return error_response(
+                "Email sudah digunakan",
+                409
+            )
 
-        print("ERROR UPDATE USER:", repr(e))
-
-        if getattr(e, "errno", None) == 1062:
-            return {
-                "message": "Email sudah digunakan"
-            }, 409
-
-        return {
-            "message": "Gagal memperbarui data user"
-        }, 500
+        return error_response(
+            "Gagal memperbarui data user",
+            500
+        )
 
 
 # =====================================
@@ -473,18 +525,19 @@ def update(id_user, partial=False):
 def delete(id_user):
 
     if not validate_id_user(id_user):
-        return {
-            "message": "ID user tidak valid"
-        }, 400
+        return error_response(
+            "ID user tidak valid",
+            400
+        )
 
     try:
-
         existing = users.get_by_id(id_user)
 
         if existing is None:
-            return {
-                "message": "User tidak ditemukan"
-            }, 404
+            return error_response(
+                "User tidak ditemukan",
+                404
+            )
 
         users.delete(id_user)
 
@@ -492,22 +545,22 @@ def delete(id_user):
             "message": "User berhasil dihapus"
         }, 200
 
-    except Exception as e:
+    except Exception as error:
+        current_app.logger.exception(
+            "ERROR DELETE USER"
+        )
 
-        print("ERROR DELETE USER:", repr(e))
+        # MySQL foreign key constraint.
+        if getattr(error, "errno", None) == 1451:
+            return error_response(
+                "User tidak dapat dihapus karena masih memiliki data terkait",
+                409
+            )
 
-        # MySQL foreign key constraint
-        if getattr(e, "errno", None) == 1451:
-            return {
-                "message": (
-                    "User tidak dapat dihapus karena "
-                    "masih memiliki data terkait"
-                )
-            }, 409
-
-        return {
-            "message": "Terjadi kesalahan saat menghapus user"
-        }, 500
+        return error_response(
+            "Terjadi kesalahan saat menghapus user",
+            500
+        )
 
 
 # =====================================
@@ -518,7 +571,6 @@ def delete(id_user):
 def delete_all():
 
     try:
-
         current_user = getattr(g, "current_user", None) or {}
 
         current_admin_id = (
@@ -539,18 +591,18 @@ def delete_all():
             "terhapus": total
         }, 200
 
-    except Exception as e:
+    except Exception as error:
+        current_app.logger.exception(
+            "ERROR DELETE ALL USER"
+        )
 
-        print("ERROR DELETE ALL USER:", repr(e))
+        if getattr(error, "errno", None) == 1451:
+            return error_response(
+                "User tidak dapat dihapus semua karena masih memiliki data terkait",
+                409
+            )
 
-        if getattr(e, "errno", None) == 1451:
-            return {
-                "message": (
-                    "User tidak dapat dihapus semua karena "
-                    "masih memiliki data terkait"
-                )
-            }, 409
-
-        return {
-            "message": "Terjadi kesalahan saat menghapus semua user"
-        }, 500
+        return error_response(
+            "Terjadi kesalahan saat menghapus semua user",
+            500
+        )

@@ -3,6 +3,7 @@ import re
 
 from flask import request, jsonify
 from models import detail_supply
+from utils.sanitizer import sanitize_dict
 
 
 # =====================================
@@ -23,6 +24,10 @@ ALL_FIELDS = EDITABLE_FIELDS | {"id_detail_supply"}
 # =====================================
 
 def validate_identifier(field, value, max_length=20):
+    """
+    Memvalidasi identifier agar hanya berisi
+    huruf, angka, tanda hubung, dan underscore.
+    """
 
     if not isinstance(value, str):
         return f"{field} harus berupa teks."
@@ -49,6 +54,10 @@ def validate_identifier(field, value, max_length=20):
 # =====================================
 
 def validate_jumlah_supply(value):
+    """
+    Jumlah supply harus berupa bilangan bulat
+    dan lebih besar dari nol.
+    """
 
     if isinstance(value, bool) or not isinstance(value, int):
         return "jumlah_supply harus berupa bilangan bulat."
@@ -64,6 +73,10 @@ def validate_jumlah_supply(value):
 # =====================================
 
 def normalize_data(data):
+    """
+    Membersihkan spasi di awal dan akhir
+    field identifier.
+    """
 
     normalized = data.copy()
 
@@ -83,6 +96,13 @@ def normalize_data(data):
 # =====================================
 
 def validasi(data, wajib_lengkap=True, allow_id=False):
+    """
+    allow_id=True digunakan untuk POST karena
+    primary key dikirim melalui body.
+
+    allow_id=False digunakan untuk PUT/PATCH
+    karena primary key tidak boleh diubah.
+    """
 
     if not isinstance(data, dict):
         return "Data harus berupa JSON object."
@@ -225,6 +245,9 @@ def create():
 
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # Validasi seluruh field termasuk primary key
     error = validasi(
         data,
@@ -289,6 +312,9 @@ def update(id_detail_supply):
         }), 400
 
     data = request.get_json(silent=True)
+
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
 
     # PUT harus mengirim seluruh field yang dapat diubah
     # Primary key tidak perlu dikirim dalam body.
@@ -356,6 +382,9 @@ def patch(id_detail_supply):
 
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # PATCH hanya memvalidasi field yang dikirim
     error = validasi(
         data,
@@ -389,7 +418,10 @@ def patch(id_detail_supply):
 
         return jsonify({
             "pesan": "Data detail supply berhasil diperbarui sebagian.",
-            "data": data_baru if data_baru is not None else data
+            "data": data_baru if data_baru is not None else {
+                **existing,
+                **data
+            }
         }), 200
 
     except Exception as e:

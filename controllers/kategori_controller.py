@@ -1,142 +1,210 @@
 
 import re
 
-from flask import request
-from models import kategori
+from flask import jsonify, request
+from models import merk
+from utils.sanitizer import sanitize_dict
 
 
 # ==========================================
-# FIELD KATEGORI YANG DIIZINKAN
+# VALIDASI IDENTIFIER
 # ==========================================
 
-EDITABLE_FIELDS = {
-    "nama_kategori"
-}
-
-
-# ==========================================
-# VALIDASI ID KATEGORI
-# ==========================================
-
-def validate_id_kategori(value):
+def validasi_identifier(field, value, max_length=20):
     """
-    ID kategori hanya boleh berisi huruf,
-    angka, tanda hubung, dan underscore.
+    Memvalidasi ID merk.
+    Hanya menerima huruf, angka, dan tanda hubung.
     """
 
     if not isinstance(value, str):
-        return "id_kategori harus berupa teks"
+        return f"{field} harus berupa teks."
 
     value = value.strip()
 
     if not value:
-        return "id_kategori tidak boleh kosong"
+        return f"{field} tidak boleh kosong."
 
-    if len(value) > 20:
-        return "id_kategori maksimal 20 karakter"
+    if len(value) > max_length:
+        return f"{field} maksimal {max_length} karakter."
 
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+    if not re.fullmatch(r"[A-Za-z0-9-]+", value):
         return (
-            "id_kategori hanya boleh berisi huruf, "
-            "angka, tanda hubung, dan underscore"
+            f"{field} hanya boleh berisi huruf, angka, "
+            "dan tanda hubung."
         )
 
     return None
 
 
 # ==========================================
-# VALIDASI NAMA KATEGORI
+# VALIDASI DATA MERK
 # ==========================================
 
-def validate_nama_kategori(value):
+def validasi(data, wajib_lengkap=True):
     """
-    Memvalidasi nama kategori agar tidak menerima
-    markup HTML atau karakter kontrol.
+    Memvalidasi data merk.
+
+    wajib_lengkap=True:
+        Digunakan untuk POST dan PUT.
+
+    wajib_lengkap=False:
+        Digunakan untuk PATCH.
     """
 
-    if not isinstance(value, str):
-        return "nama_kategori harus berupa teks"
+    # Memastikan body berupa JSON object
+    if not isinstance(data, dict):
+        return "Data harus berupa JSON object."
 
-    value = value.strip()
+    if not data:
+        return "Data tidak boleh kosong."
 
-    if not value:
-        return "nama_kategori tidak boleh kosong"
+    kolom_diizinkan = {"id_merk", "nama_merk"}
 
-    if len(value) > 50:
-        return "nama_kategori maksimal 50 karakter"
+    # Memeriksa field yang tidak dikenal
+    for kolom in data:
+        if kolom not in kolom_diizinkan:
+            return f"Field '{kolom}' tidak dikenali."
 
-    # Menolak karakter pembentuk markup HTML
-    if "<" in value or ">" in value:
-        return "nama_kategori tidak boleh mengandung markup HTML"
+    # Memeriksa field wajib
+    if wajib_lengkap:
+        field_wajib = {"id_merk", "nama_merk"}
+        field_hilang = field_wajib - set(data.keys())
 
-    # Menolak karakter kontrol yang tidak diperlukan
-    if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):
-        return "nama_kategori mengandung karakter yang tidak valid"
+        if field_hilang:
+            return (
+                "Field wajib diisi: "
+                + ", ".join(sorted(field_hilang))
+                + "."
+            )
+
+    # ======================================
+    # VALIDASI ID MERK
+    # ======================================
+
+    if "id_merk" in data:
+
+        error = validasi_identifier(
+            "id_merk",
+            data["id_merk"]
+        )
+
+        if error:
+            return error
+
+    # ======================================
+    # VALIDASI NAMA MERK
+    # ======================================
+
+    if "nama_merk" in data:
+
+        nama_merk = data["nama_merk"]
+
+        if not isinstance(nama_merk, str):
+            return "nama_merk harus berupa teks."
+
+        nama_merk = nama_merk.strip()
+
+        if not nama_merk:
+            return "nama_merk tidak boleh kosong."
+
+        if len(nama_merk) > 50:
+            return "nama_merk maksimal 50 karakter."
+
+        # Nama merk menerima huruf, angka, spasi,
+        # titik, koma, &, apostrof, dan tanda hubung.
+        pola_nama = r"[A-Za-zÀ-ÿ0-9 .,&'-]+"
+
+        if not re.fullmatch(pola_nama, nama_merk):
+            return "nama_merk mengandung karakter yang tidak diizinkan."
 
     return None
 
 
 # ==========================================
-# NORMALISASI DATA KATEGORI
+# NORMALISASI DATA
 # ==========================================
 
-def normalize_data(data):
+def normalisasi_data(data):
     """
-    Membersihkan spasi di awal dan akhir
-    field teks.
+    Menghapus spasi di awal dan akhir
+    field teks sebelum diproses.
     """
 
-    normalized = data.copy()
+    hasil = data.copy()
 
-    for field in ("id_kategori", "nama_kategori"):
-        if field in normalized and isinstance(normalized[field], str):
-            normalized[field] = normalized[field].strip()
+    for field in ("id_merk", "nama_merk"):
 
-    return normalized
+        if field in hasil and isinstance(hasil[field], str):
+            hasil[field] = hasil[field].strip()
+
+    return hasil
 
 
 # ==========================================
-# GET SEMUA KATEGORI
+# GET: MENGAMBIL SEMUA DATA MERK
 # ==========================================
 
 def get_all():
-    try:
-        return {
-            "message": "Data kategori berhasil diambil",
-            "data": kategori.get_all()
-        }, 200
 
-    except Exception:
-        return {
-            "message": "Gagal mengambil data kategori"
-        }, 500
+    try:
+
+        data = merk.get_all()
+
+        return jsonify({
+            "data": data,
+            "message": "Data merk berhasil diambil"
+        }), 200
+
+    except Exception as e:
+
+        print("ERROR GET ALL MERK:", repr(e))
+
+        return jsonify({
+            "message": "Gagal mengambil data merk."
+        }), 500
 
 
 # ==========================================
-# GET KATEGORI BERDASARKAN ID
+# GET: MENGAMBIL MERK BERDASARKAN ID
 # ==========================================
 
-def get_by_id(id_kategori):
+def get_by_id(id_merk):
+
+    error = validasi_identifier(
+        "id_merk",
+        id_merk
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     try:
-        data = kategori.get_by_id(id_kategori)
+
+        data = merk.get_by_id(id_merk)
 
         if data is None:
-            return {
-                "message": "Kategori tidak ditemukan"
-            }, 404
+            return jsonify({
+                "message": "Data merk tidak ditemukan."
+            }), 404
 
-        return {
-            "data": data
-        }, 200
+        return jsonify({
+            "data": data,
+            "message": "Data merk berhasil diambil"
+        }), 200
 
-    except Exception:
-        return {
-            "message": "Gagal mengambil data kategori"
-        }, 500
+    except Exception as e:
+
+        print("ERROR GET MERK:", repr(e))
+
+        return jsonify({
+            "message": "Gagal mengambil data merk."
+        }), 500
 
 
 # ==========================================
-# POST TAMBAH KATEGORI
+# POST: MENAMBAHKAN DATA MERK
 # ==========================================
 
 def create():
@@ -144,238 +212,280 @@ def create():
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict):
-        return {
-            "message": "Body harus berupa JSON object"
-        }, 400
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
 
-    # Memeriksa field yang tidak dikenal
-    allowed_fields = {
-        "id_kategori",
-        "nama_kategori"
-    }
-
-    unknown_fields = set(data.keys()) - allowed_fields
-
-    if unknown_fields:
-        return {
-            "message": (
-                "Field tidak dikenal: "
-                + ", ".join(sorted(unknown_fields))
-            )
-        }, 400
-
-    # Memeriksa field wajib
-    if "id_kategori" not in data or "nama_kategori" not in data:
-        return {
-            "message": "id_kategori dan nama_kategori wajib diisi"
-        }, 400
-
-    # Validasi ID kategori
-    error = validate_id_kategori(data["id_kategori"])
+    # Validasi data
+    error = validasi(data)
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
-
-    # Validasi nama kategori
-    error = validate_nama_kategori(data["nama_kategori"])
-
-    if error:
-        return {
-            "message": error
-        }, 400
+        }), 400
 
     # Normalisasi data
-    data = normalize_data(data)
-
-    id_kategori = data["id_kategori"]
+    data = normalisasi_data(data)
 
     try:
 
         # Memeriksa apakah ID sudah digunakan
-        if kategori.get_by_id(id_kategori) is not None:
-            return {
-                "message": "ID kategori sudah digunakan"
-            }, 409
+        if merk.get_by_id(data["id_merk"]) is not None:
+            return jsonify({
+                "message": "ID merk sudah digunakan."
+            }), 409
 
-        # Menyimpan kategori
-        kategori.create(data)
+        # Menyimpan data merk
+        merk.create(data)
 
-        data_baru = kategori.get_by_id(id_kategori)
+        data_baru = merk.get_by_id(data["id_merk"])
 
-        return {
-            "message": "Kategori berhasil ditambahkan",
+        return jsonify({
+            "message": "Data merk berhasil ditambahkan.",
             "data": data_baru if data_baru is not None else data
-        }, 201
+        }), 201
 
-    except Exception:
-        return {
-            "message": "Gagal menambahkan kategori"
-        }, 500
+    except Exception as e:
+
+        print("ERROR CREATE MERK:", repr(e))
+
+        return jsonify({
+            "message": (
+                "Gagal menambahkan data merk. "
+                "Periksa kembali data yang dikirim."
+            )
+        }), 400
 
 
 # ==========================================
-# PUT DAN PATCH KATEGORI
+# PUT: MENGGANTI SELURUH DATA MERK
 # ==========================================
 
-def update(id_kategori, partial=False):
+def update(id_merk):
 
-    # Memeriksa keberadaan kategori
-    try:
-        existing = kategori.get_by_id(id_kategori)
+    # Validasi ID pada URL
+    error = validasi_identifier(
+        "id_merk",
+        id_merk
+    )
 
-    except Exception:
-        return {
-            "message": "Gagal mengambil data kategori"
-        }, 500
-
-    if existing is None:
-        return {
-            "message": "Kategori tidak ditemukan"
-        }, 404
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
 
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict):
-        return {
-            "message": "Body harus berupa JSON object"
-        }, 400
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
 
-    # ID kategori tidak boleh diubah
-    if "id_kategori" in data:
-        return {
-            "message": "ID kategori tidak boleh diubah"
-        }, 400
+    # Validasi seluruh field
+    error = validasi(data)
 
-    # Memeriksa field yang tidak dikenal
-    unknown_fields = set(data.keys()) - EDITABLE_FIELDS
-
-    if unknown_fields:
-        return {
-            "message": (
-                "Field tidak dikenal: "
-                + ", ".join(sorted(unknown_fields))
-            )
-        }, 400
-
-    # PUT wajib mengirim nama kategori
-    if not partial and "nama_kategori" not in data:
-        return {
-            "message": "nama_kategori wajib dikirim untuk PUT"
-        }, 400
-
-    # PATCH wajib mengirim minimal satu field
-    if partial and not data:
-        return {
-            "message": "Kirim minimal satu field yang ingin diubah"
-        }, 400
-
-    # Validasi nama kategori jika dikirim
-    if "nama_kategori" in data:
-
-        error = validate_nama_kategori(data["nama_kategori"])
-
-        if error:
-            return {
-                "message": error
-            }, 400
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
 
     # Normalisasi data
-    data = normalize_data(data)
+    data = normalisasi_data(data)
 
-    # Menentukan nama kategori baru
-    if partial:
-        nama_baru = data.get(
-            "nama_kategori",
-            existing["nama_kategori"]
-        )
-    else:
-        nama_baru = data["nama_kategori"]
+    # ID pada URL dan body harus sama
+    if data["id_merk"] != id_merk:
+        return jsonify({
+            "message": "id_merk pada URL dan body harus sama."
+        }), 400
 
     try:
 
-        # PUT dan PATCH memperbarui nama kategori
-        kategori.update(
-            id_kategori,
-            {
-                "nama_kategori": nama_baru
-            }
-        )
+        # Memeriksa keberadaan data merk
+        data_lama = merk.get_by_id(id_merk)
 
-        data_baru = kategori.get_by_id(id_kategori)
+        if data_lama is None:
+            return jsonify({
+                "message": "Data merk tidak ditemukan."
+            }), 404
 
-        return {
-            "message": "Kategori berhasil diperbarui",
+        # Memperbarui data merk
+        merk.update(id_merk, data)
+
+        data_baru = merk.get_by_id(id_merk)
+
+        return jsonify({
+            "message": "Data merk berhasil diperbarui.",
+            "data": data_baru if data_baru is not None else data
+        }), 200
+
+    except Exception as e:
+
+        print("ERROR UPDATE MERK:", repr(e))
+
+        return jsonify({
+            "message": "Gagal memperbarui data merk."
+        }), 400
+
+
+# ==========================================
+# PATCH: MEMPERBARUI SEBAGIAN DATA MERK
+# ==========================================
+
+def patch(id_merk):
+
+    # Validasi ID pada URL
+    error = validasi_identifier(
+        "id_merk",
+        id_merk
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
+    # Mengambil body JSON
+    data = request.get_json(silent=True)
+
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
+    # Validasi field yang dikirim
+    error = validasi(
+        data,
+        wajib_lengkap=False
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
+    # Primary key tidak boleh diubah
+    if "id_merk" in data:
+        return jsonify({
+            "message": "id_merk tidak dapat diubah."
+        }), 400
+
+    # Minimal satu field yang dapat diubah harus dikirim
+    if "nama_merk" not in data:
+        return jsonify({
+            "message": "Field nama_merk harus diisi."
+        }), 400
+
+    # Normalisasi data
+    data = normalisasi_data(data)
+
+    try:
+
+        # Memeriksa keberadaan data merk
+        data_lama = merk.get_by_id(id_merk)
+
+        if data_lama is None:
+            return jsonify({
+                "message": "Data merk tidak ditemukan."
+            }), 404
+
+        # Memperbarui sebagian data merk
+        merk.patch(id_merk, data)
+
+        data_baru = merk.get_by_id(id_merk)
+
+        return jsonify({
+            "message": "Data merk berhasil diperbarui sebagian.",
             "data": data_baru if data_baru is not None else {
-                "id_kategori": id_kategori,
-                "nama_kategori": nama_baru
+                "id_merk": id_merk,
+                **data
             }
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
-            "message": "Gagal memperbarui kategori"
-        }, 500
+    except Exception as e:
+
+        print("ERROR PATCH MERK:", repr(e))
+
+        return jsonify({
+            "message": "Gagal memperbarui data merk."
+        }), 400
 
 
 # ==========================================
-# DELETE KATEGORI
+# DELETE: MENGHAPUS DATA MERK
 # ==========================================
 
-def delete(id_kategori):
+def delete(id_merk):
+
+    # Validasi ID pada URL
+    error = validasi_identifier(
+        "id_merk",
+        id_merk
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
 
     try:
-        # Memeriksa keberadaan kategori
-        if kategori.get_by_id(id_kategori) is None:
-            return {
-                "message": "Kategori tidak ditemukan"
-            }, 404
 
-        # Menghapus kategori
-        kategori.delete(id_kategori)
+        # Memeriksa keberadaan data merk
+        data_lama = merk.get_by_id(id_merk)
 
-        return {
-            "message": "Kategori berhasil dihapus"
-        }, 200
+        if data_lama is None:
+            return jsonify({
+                "message": "Data merk tidak ditemukan."
+            }), 404
 
-    except Exception:
-        return {
-            "message": (
-                "Kategori tidak dapat dihapus karena "
-                "masih digunakan oleh produk."
-            )
-        }, 409
+        # Menghapus data merk
+        merk.delete(id_merk)
+
+        return jsonify({
+            "message": "Data merk berhasil dihapus."
+        }), 200
+
+    except Exception as e:
+
+        print("ERROR DELETE MERK:", repr(e))
+
+        if getattr(e, "errno", None) == 1451:
+            return jsonify({
+                "message": (
+                    "Merk tidak dapat dihapus karena masih "
+                    "digunakan oleh data produk."
+                )
+            }), 409
+
+        return jsonify({
+            "message": "Gagal menghapus data merk."
+        }), 500
 
 
 # ==========================================
-# DELETE SEMUA KATEGORI
+# DELETE: MENGHAPUS SEMUA DATA MERK
 # ==========================================
 
 def delete_all():
 
     try:
-        total = kategori.delete_all()
 
-        return {
+        total = merk.delete_all()
+
+        return jsonify({
             "message": (
-                f"Semua data kategori berhasil dihapus ({total} data)."
+                f"Semua data merk berhasil dihapus ({total} data)."
             ),
             "terhapus": total
-        }, 200
+        }), 200
 
     except Exception as e:
 
+        print("ERROR DELETE ALL MERK:", repr(e))
+
         if getattr(e, "errno", None) == 1451:
-            return {
+            return jsonify({
                 "message": (
-                    "Data kategori tidak dapat dihapus semua karena "
+                    "Data merk tidak dapat dihapus semua karena "
                     "masih digunakan oleh produk."
                 )
-            }, 409
+            }), 409
 
-        return {
-            "message": "Gagal menghapus semua data kategori"
-        }, 500
+        return jsonify({
+            "message": "Gagal menghapus semua data merk."
+        }), 500

@@ -1,9 +1,10 @@
 
 import re
-from decimal import Decimal, InvalidOperation
 
+from decimal import Decimal, InvalidOperation
 from flask import request
 from models import produk
+from utils.sanitizer import sanitize_dict
 
 
 # ==========================================
@@ -18,6 +19,32 @@ FIELDS = {
     "stok",
     "diskon_produk"
 }
+
+
+# ==========================================
+# VALIDASI IDENTIFIER
+# ==========================================
+
+def validate_identifier(field, value, max_length=20):
+
+    if not isinstance(value, str):
+        return f"{field} harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return f"{field} tidak boleh kosong"
+
+    if len(value) > max_length:
+        return f"{field} maksimal {max_length} karakter"
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        return (
+            f"{field} hanya boleh berisi huruf, angka, "
+            "tanda hubung, dan underscore"
+        )
+
+    return None
 
 
 # ==========================================
@@ -41,7 +68,7 @@ def validate_text(field, value, max_length):
     if "<" in value or ">" in value:
         return f"{field} tidak boleh mengandung markup HTML"
 
-    # Menolak karakter kontrol yang tidak diperlukan
+    # Menolak karakter kontrol
     if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):
         return f"{field} mengandung karakter yang tidak valid"
 
@@ -53,17 +80,6 @@ def validate_text(field, value, max_length):
 # ==========================================
 
 def validate(data, partial=False, allow_id=False):
-    """
-    Memvalidasi data produk.
-
-    partial=True:
-        Digunakan untuk PATCH.
-        Hanya field yang dikirim yang divalidasi.
-
-    allow_id=True:
-        Digunakan untuk POST.
-        id_produk boleh dikirim.
-    """
 
     # Memastikan body berupa JSON object
     if not isinstance(data, dict):
@@ -90,7 +106,11 @@ def validate(data, partial=False, allow_id=False):
 
     # POST dan PUT wajib mengirim seluruh field
     if not partial:
+
         missing_fields = FIELDS - set(data.keys())
+
+        if allow_id and "id_produk" not in data:
+            missing_fields.add("id_produk")
 
         if missing_fields:
             return (
@@ -106,37 +126,42 @@ def validate(data, partial=False, allow_id=False):
     # VALIDASI ID PRODUK
     # ======================================
 
-    if allow_id:
-        id_produk = data.get("id_produk")
+    if allow_id and "id_produk" in data:
 
-        error = validate_text(
+        error = validate_identifier(
             "id_produk",
-            id_produk,
-            20
+            data["id_produk"]
         )
 
         if error:
             return error
 
     # ======================================
-    # VALIDASI FIELD TEKS
+    # VALIDASI ID MERK DAN KATEGORI
     # ======================================
 
-    text_fields = {
-        "id_merk": 20,
-        "id_kategori": 20,
-        "nama_produk": 255
-    }
+    for field in ("id_merk", "id_kategori"):
 
-    for field, max_length in text_fields.items():
+        if field in data:
 
-        if field not in data:
-            continue
+            error = validate_identifier(
+                field,
+                data[field]
+            )
+
+            if error:
+                return error
+
+    # ======================================
+    # VALIDASI NAMA PRODUK
+    # ======================================
+
+    if "nama_produk" in data:
 
         error = validate_text(
-            field,
-            data[field],
-            max_length
+            "nama_produk",
+            data["nama_produk"],
+            255
         )
 
         if error:
@@ -212,10 +237,6 @@ def validate(data, partial=False, allow_id=False):
 # ==========================================
 
 def normalize_data(data):
-    """
-    Membersihkan spasi di awal dan akhir
-    field teks sebelum data diproses.
-    """
 
     normalized = data.copy()
 
@@ -241,6 +262,7 @@ def normalize_data(data):
 def get_all():
 
     try:
+
         data = produk.get_all()
 
         return {
@@ -248,7 +270,10 @@ def get_all():
             "data": data
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR GET ALL PRODUK:", repr(e))
+
         return {
             "message": "Gagal mengambil data produk"
         }, 500
@@ -260,7 +285,15 @@ def get_all():
 
 def get_by_id(id_produk):
 
+    error = validate_identifier("id_produk", id_produk)
+
+    if error:
+        return {
+            "message": error
+        }, 400
+
     try:
+
         data = produk.get_by_id(id_produk)
 
         if data is None:
@@ -273,7 +306,10 @@ def get_by_id(id_produk):
             "data": data
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR GET PRODUK:", repr(e))
+
         return {
             "message": "Gagal mengambil data produk"
         }, 500
@@ -288,15 +324,21 @@ def create():
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # Validasi seluruh data
-    error = validate(data, allow_id=True)
+    error = validate(
+        data,
+        allow_id=True
+    )
 
     if error:
         return {
             "message": error
         }, 400
 
-    # Membersihkan data teks
+    # Normalisasi data teks
     data = normalize_data(data)
 
     id_produk = data["id_produk"]
@@ -332,7 +374,10 @@ def create():
             }
         }, 201
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR CREATE PRODUK:", repr(e))
+
         return {
             "message": (
                 "Gagal menambahkan produk. "
@@ -347,11 +392,23 @@ def create():
 
 def update(id_produk, partial=False):
 
+    # Validasi ID pada URL
+    error = validate_identifier("id_produk", id_produk)
+
+    if error:
+        return {
+            "message": error
+        }, 400
+
     # Memeriksa keberadaan produk
     try:
+
         existing = produk.get_by_id(id_produk)
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR CHECK PRODUK:", repr(e))
+
         return {
             "message": "Gagal mengambil data produk"
         }, 500
@@ -364,6 +421,9 @@ def update(id_produk, partial=False):
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # Validasi data
     error = validate(
         data,
@@ -375,7 +435,7 @@ def update(id_produk, partial=False):
             "message": error
         }, 400
 
-    # Membersihkan data teks
+    # Normalisasi data teks
     data = normalize_data(data)
 
     try:
@@ -390,14 +450,6 @@ def update(id_produk, partial=False):
                 update_data
             )
 
-            # Menggabungkan data lama dengan data baru
-            merged_data = {
-                field: existing.get(field)
-                for field in FIELDS
-            }
-
-            merged_data.update(update_data)
-
         else:
 
             # PUT mengganti seluruh atribut produk
@@ -408,17 +460,21 @@ def update(id_produk, partial=False):
                 update_data
             )
 
-            merged_data = update_data
+        # Mengambil data terbaru setelah perubahan
+        updated_product = produk.get_by_id(id_produk)
 
         return {
             "message": "Produk berhasil diperbarui",
-            "data": {
+            "data": updated_product if updated_product is not None else {
                 "id_produk": id_produk,
-                **merged_data
+                **update_data
             }
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR UPDATE PRODUK:", repr(e))
+
         return {
             "message": (
                 "Gagal memperbarui produk. "
@@ -432,6 +488,13 @@ def update(id_produk, partial=False):
 # ==========================================
 
 def delete(id_produk):
+
+    error = validate_identifier("id_produk", id_produk)
+
+    if error:
+        return {
+            "message": error
+        }, 400
 
     try:
 
@@ -450,13 +513,21 @@ def delete(id_produk):
             "message": "Produk berhasil dihapus"
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR DELETE PRODUK:", repr(e))
+
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Produk tidak dapat dihapus karena "
+                    "masih direferensikan tabel lain."
+                )
+            }, 409
+
         return {
-            "message": (
-                "Produk tidak dapat dihapus karena "
-                "mungkin masih direferensikan tabel lain."
-            )
-        }, 409
+            "message": "Gagal menghapus produk"
+        }, 500
 
 
 # ==========================================
@@ -466,14 +537,19 @@ def delete(id_produk):
 def delete_all():
 
     try:
+
         total = produk.delete_all()
 
         return {
-            "message": f"Semua data produk berhasil dihapus ({total} data).",
+            "message": (
+                f"Semua data produk berhasil dihapus ({total} data)."
+            ),
             "terhapus": total
         }, 200
 
     except Exception as e:
+
+        print("ERROR DELETE ALL PRODUK:", repr(e))
 
         if getattr(e, "errno", None) == 1451:
             return {

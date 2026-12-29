@@ -2,8 +2,9 @@
 import re
 
 from decimal import Decimal, InvalidOperation
-from flask import request
+from flask import request, jsonify
 from models import detail_pembelian
+from utils.sanitizer import sanitize_dict
 
 
 # =====================================
@@ -18,12 +19,18 @@ EDITABLE_FIELDS = {
     "diskon_pembelian"
 }
 
+ALL_FIELDS = EDITABLE_FIELDS | {"id_detail_pembelian"}
+
 
 # =====================================
 # VALIDASI IDENTIFIER
 # =====================================
 
 def validate_identifier(field, value, max_length=20):
+    """
+    Identifier hanya boleh berisi huruf,
+    angka, tanda hubung, dan underscore.
+    """
 
     if not isinstance(value, str):
         return f"{field} harus berupa teks"
@@ -153,6 +160,13 @@ def normalize_data(data):
 # =====================================
 
 def validate(data, partial=False, allow_id=False):
+    """
+    allow_id=True digunakan untuk POST.
+    allow_id=False digunakan untuk PUT/PATCH.
+
+    partial=False digunakan untuk POST/PUT.
+    partial=True digunakan untuk PATCH.
+    """
 
     if not isinstance(data, dict):
         return "Body harus berupa JSON object"
@@ -269,18 +283,18 @@ def get_all():
 
         data = detail_pembelian.get_all()
 
-        return {
+        return jsonify({
             "message": "Data detail pembelian berhasil diambil",
             "data": data
-        }, 200
+        }), 200
 
     except Exception as e:
 
         print("ERROR GET ALL DETAIL PEMBELIAN:", repr(e))
 
-        return {
+        return jsonify({
             "message": "Gagal mengambil data detail pembelian"
-        }, 500
+        }), 500
 
 
 # =====================================
@@ -294,30 +308,30 @@ def get_by_id(id_detail_pembelian):
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     try:
 
         data = detail_pembelian.get_by_id(id_detail_pembelian)
 
         if data is None:
-            return {
+            return jsonify({
                 "message": "Detail pembelian tidak ditemukan"
-            }, 404
+            }), 404
 
-        return {
+        return jsonify({
             "data": data
-        }, 200
+        }), 200
 
     except Exception as e:
 
         print("ERROR GET DETAIL PEMBELIAN:", repr(e))
 
-        return {
+        return jsonify({
             "message": "Gagal mengambil data detail pembelian"
-        }, 500
+        }), 500
 
 
 # =====================================
@@ -328,6 +342,9 @@ def create():
 
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # Validasi seluruh field termasuk primary key
     error = validate(
         data,
@@ -336,9 +353,9 @@ def create():
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     # Normalisasi data
     data = normalize_data(data)
@@ -349,30 +366,30 @@ def create():
 
         # Memeriksa duplikasi ID
         if detail_pembelian.get_by_id(id_detail) is not None:
-            return {
+            return jsonify({
                 "message": "ID detail pembelian sudah digunakan"
-            }, 409
+            }), 409
 
         # Menyimpan data
         detail_pembelian.create(data)
 
         data_baru = detail_pembelian.get_by_id(id_detail)
 
-        return {
+        return jsonify({
             "message": "Detail pembelian berhasil ditambahkan",
             "data": data_baru if data_baru is not None else data
-        }, 201
+        }), 201
 
     except Exception as e:
 
         print("ERROR CREATE DETAIL PEMBELIAN:", repr(e))
 
-        return {
+        return jsonify({
             "message": (
                 "Gagal menambahkan detail pembelian. "
                 "Periksa id_pembelian dan kode_serial."
             )
-        }, 400
+        }), 400
 
 
 # =====================================
@@ -387,9 +404,30 @@ def update(id_detail_pembelian, partial=False):
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
+
+    # Mengambil body JSON
+    data = request.get_json(silent=True)
+
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
+    # Validasi PUT/PATCH
+    error = validate(
+        data,
+        partial=partial,
+        allow_id=False
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
+    # Normalisasi data
+    data = normalize_data(data)
 
     # Memeriksa keberadaan data
     try:
@@ -402,32 +440,14 @@ def update(id_detail_pembelian, partial=False):
 
         print("ERROR CHECK DETAIL PEMBELIAN:", repr(e))
 
-        return {
+        return jsonify({
             "message": "Gagal mengambil data detail pembelian"
-        }, 500
+        }), 500
 
     if existing is None:
-        return {
+        return jsonify({
             "message": "Detail pembelian tidak ditemukan"
-        }, 404
-
-    # Mengambil body JSON
-    data = request.get_json(silent=True)
-
-    # Validasi PUT/PATCH
-    error = validate(
-        data,
-        partial=partial,
-        allow_id=False
-    )
-
-    if error:
-        return {
-            "message": error
-        }, 400
-
-    # Normalisasi data
-    data = normalize_data(data)
+        }), 404
 
     try:
 
@@ -452,24 +472,48 @@ def update(id_detail_pembelian, partial=False):
             id_detail_pembelian
         )
 
-        return {
+        return jsonify({
             "message": "Detail pembelian berhasil diperbarui",
             "data": data_baru if data_baru is not None else {
                 "id_detail_pembelian": id_detail_pembelian,
                 **data
             }
-        }, 200
+        }), 200
 
     except Exception as e:
 
         print("ERROR UPDATE DETAIL PEMBELIAN:", repr(e))
 
-        return {
+        return jsonify({
             "message": (
                 "Gagal memperbarui detail pembelian. "
                 "Periksa kembali id_pembelian dan kode_serial."
             )
-        }, 400
+        }), 400
+
+
+# =====================================
+# PATCH DETAIL PEMBELIAN
+# =====================================
+
+def patch(id_detail_pembelian):
+
+    return update(
+        id_detail_pembelian,
+        partial=True
+    )
+
+
+# =====================================
+# PUT DETAIL PEMBELIAN
+# =====================================
+
+def put(id_detail_pembelian):
+
+    return update(
+        id_detail_pembelian,
+        partial=False
+    )
 
 
 # =====================================
@@ -483,39 +527,39 @@ def delete(id_detail_pembelian):
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     try:
 
         # Memeriksa keberadaan data
         if detail_pembelian.get_by_id(id_detail_pembelian) is None:
-            return {
+            return jsonify({
                 "message": "Detail pembelian tidak ditemukan"
-            }, 404
+            }), 404
 
         detail_pembelian.delete(id_detail_pembelian)
 
-        return {
+        return jsonify({
             "message": "Detail pembelian berhasil dihapus"
-        }, 200
+        }), 200
 
     except Exception as e:
 
         print("ERROR DELETE DETAIL PEMBELIAN:", repr(e))
 
         if getattr(e, "errno", None) == 1451:
-            return {
+            return jsonify({
                 "message": (
                     "Detail pembelian tidak dapat dihapus "
                     "karena masih memiliki data terkait."
                 )
-            }, 409
+            }), 409
 
-        return {
+        return jsonify({
             "message": "Detail pembelian tidak dapat dihapus"
-        }, 409
+        }), 409
 
 
 # =====================================
@@ -528,26 +572,26 @@ def delete_all():
 
         total = detail_pembelian.delete_all()
 
-        return {
+        return jsonify({
             "message": (
                 "Semua data detail pembelian berhasil dihapus "
                 f"({total} data)."
             ),
             "terhapus": total
-        }, 200
+        }), 200
 
     except Exception as e:
 
         print("ERROR DELETE ALL DETAIL PEMBELIAN:", repr(e))
 
         if getattr(e, "errno", None) == 1451:
-            return {
+            return jsonify({
                 "message": (
                     "Data detail pembelian tidak dapat dihapus semua "
                     "karena masih digunakan oleh tabel lain."
                 )
-            }, 409
+            }), 409
 
-        return {
+        return jsonify({
             "message": "Gagal menghapus semua data detail pembelian"
-        }, 500
+        }), 500

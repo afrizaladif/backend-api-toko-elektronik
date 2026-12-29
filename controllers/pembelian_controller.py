@@ -1,9 +1,10 @@
 
 import re
-from datetime import datetime
 
+from datetime import datetime
 from flask import request
 from models import pembelian
+from utils.sanitizer import sanitize_dict
 
 
 # ==========================================
@@ -40,7 +41,10 @@ def validate_identifier(field, value, max_length=20):
         return f"{field} maksimal {max_length} karakter"
 
     if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
-        return f"{field} hanya boleh berisi huruf, angka, tanda hubung, dan underscore"
+        return (
+            f"{field} hanya boleh berisi huruf, angka, "
+            "tanda hubung, dan underscore"
+        )
 
     return None
 
@@ -64,6 +68,7 @@ def normalize_data(data):
     }
 
     for field in text_fields:
+
         if field in normalized and isinstance(normalized[field], str):
             normalized[field] = normalized[field].strip()
 
@@ -91,6 +96,10 @@ def validate(data, partial=False, allow_id=False):
     if not isinstance(data, dict):
         return "Body harus berupa JSON object"
 
+    # Memeriksa field kosong
+    if not data:
+        return "Body tidak boleh kosong"
+
     # Field yang diperbolehkan
     allowed_fields = set(EDITABLE_FIELDS)
 
@@ -109,6 +118,7 @@ def validate(data, partial=False, allow_id=False):
 
     # POST dan PUT wajib mengirim seluruh field
     if not partial:
+
         required_fields = set(EDITABLE_FIELDS)
 
         if allow_id:
@@ -128,6 +138,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "id_pembelian" in data:
+
         error = validate_identifier(
             "id_pembelian",
             data["id_pembelian"]
@@ -141,6 +152,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "id_customer" in data:
+
         error = validate_identifier(
             "id_customer",
             data["id_customer"]
@@ -154,6 +166,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "tanggal_pembelian" in data:
+
         value = data["tanggal_pembelian"]
 
         if not isinstance(value, str):
@@ -165,6 +178,7 @@ def validate(data, partial=False, allow_id=False):
             return "tanggal_pembelian tidak boleh kosong"
 
         try:
+
             datetime.fromisoformat(
                 value.replace("Z", "+00:00")
             )
@@ -177,6 +191,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "total_harga" in data:
+
         value = data["total_harga"]
 
         if isinstance(value, bool) or not isinstance(value, int):
@@ -190,6 +205,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "tipe_diskon" in data:
+
         value = data["tipe_diskon"]
 
         if isinstance(value, bool) or not isinstance(value, int):
@@ -208,12 +224,16 @@ def validate(data, partial=False, allow_id=False):
 def get_all():
 
     try:
+
         return {
             "message": "Data pembelian berhasil diambil",
             "data": pembelian.get_all()
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR GET ALL PEMBELIAN:", repr(e))
+
         return {
             "message": "Gagal mengambil data pembelian"
         }, 500
@@ -225,7 +245,18 @@ def get_all():
 
 def get_by_id(id_pembelian):
 
+    error = validate_identifier(
+        "id_pembelian",
+        id_pembelian
+    )
+
+    if error:
+        return {
+            "message": error
+        }, 400
+
     try:
+
         data = pembelian.get_by_id(id_pembelian)
 
         if data is None:
@@ -237,7 +268,10 @@ def get_by_id(id_pembelian):
             "data": data
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR GET PEMBELIAN:", repr(e))
+
         return {
             "message": "Gagal mengambil data pembelian"
         }, 500
@@ -251,6 +285,9 @@ def create():
 
     # Mengambil body JSON
     data = request.get_json(silent=True)
+
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
 
     # Validasi seluruh data termasuk ID pembelian
     error = validate(
@@ -283,10 +320,13 @@ def create():
 
         return {
             "message": "Pembelian berhasil ditambahkan",
-            "data": data_baru
+            "data": data_baru if data_baru is not None else data
         }, 201
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR CREATE PEMBELIAN:", repr(e))
+
         return {
             "message": (
                 "Gagal menambahkan pembelian. "
@@ -301,11 +341,26 @@ def create():
 
 def update(id_pembelian, partial=False):
 
+    # Validasi ID pada URL
+    error = validate_identifier(
+        "id_pembelian",
+        id_pembelian
+    )
+
+    if error:
+        return {
+            "message": error
+        }, 400
+
     # Memeriksa keberadaan pembelian
     try:
+
         existing = pembelian.get_by_id(id_pembelian)
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR CHECK PEMBELIAN:", repr(e))
+
         return {
             "message": "Gagal mengambil data pembelian"
         }, 500
@@ -317,6 +372,9 @@ def update(id_pembelian, partial=False):
 
     # Mengambil body JSON
     data = request.get_json(silent=True)
+
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
 
     # Validasi data
     error = validate(
@@ -344,14 +402,6 @@ def update(id_pembelian, partial=False):
                 update_data
             )
 
-            # Menggabungkan data lama dan data baru
-            merged = {
-                field: existing[field]
-                for field in EDITABLE_FIELDS
-            }
-
-            merged.update(update_data)
-
         else:
 
             # PUT mengganti seluruh field yang dapat diedit
@@ -362,8 +412,6 @@ def update(id_pembelian, partial=False):
                 update_data
             )
 
-            merged = update_data
-
         # Mengambil data terbaru dari database
         data_baru = pembelian.get_by_id(id_pembelian)
 
@@ -371,11 +419,14 @@ def update(id_pembelian, partial=False):
             "message": "Pembelian berhasil diperbarui",
             "data": data_baru if data_baru is not None else {
                 "id_pembelian": id_pembelian,
-                **merged
+                **update_data
             }
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR UPDATE PEMBELIAN:", repr(e))
+
         return {
             "message": "Gagal memperbarui data pembelian"
         }, 400
@@ -386,6 +437,16 @@ def update(id_pembelian, partial=False):
 # ==========================================
 
 def delete(id_pembelian):
+
+    error = validate_identifier(
+        "id_pembelian",
+        id_pembelian
+    )
+
+    if error:
+        return {
+            "message": error
+        }, 400
 
     try:
 
@@ -402,13 +463,21 @@ def delete(id_pembelian):
             "message": "Pembelian berhasil dihapus"
         }, 200
 
-    except Exception:
+    except Exception as e:
+
+        print("ERROR DELETE PEMBELIAN:", repr(e))
+
+        if getattr(e, "errno", None) == 1451:
+            return {
+                "message": (
+                    "Pembelian tidak dapat dihapus karena "
+                    "masih memiliki detail pembelian."
+                )
+            }, 409
+
         return {
-            "message": (
-                "Pembelian tidak dapat dihapus karena "
-                "mungkin masih memiliki detail pembelian."
-            )
-        }, 409
+            "message": "Gagal menghapus data pembelian"
+        }, 500
 
 
 # ==========================================
@@ -418,6 +487,7 @@ def delete(id_pembelian):
 def delete_all():
 
     try:
+
         total = pembelian.delete_all()
 
         return {
@@ -428,6 +498,8 @@ def delete_all():
         }, 200
 
     except Exception as e:
+
+        print("ERROR DELETE ALL PEMBELIAN:", repr(e))
 
         if getattr(e, "errno", None) == 1451:
             return {

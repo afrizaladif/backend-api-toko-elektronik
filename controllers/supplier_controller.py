@@ -1,8 +1,9 @@
 
 import re
 
-from flask import request
+from flask import request, jsonify
 from models import supplier
+from utils.sanitizer import sanitize_dict
 
 
 # ==========================================
@@ -14,6 +15,8 @@ FIELDS = {
     "alamat_supplier": 50,
     "no_telpon_supplier": 50
 }
+
+ALL_FIELDS = set(FIELDS) | {"id_supplier"}
 
 
 # ==========================================
@@ -144,8 +147,6 @@ def normalize_data(data):
 
 def validate(data, required_fields=None, allow_id=False):
     """
-    Memvalidasi data supplier.
-
     required_fields:
         Field yang wajib dikirim.
 
@@ -156,6 +157,9 @@ def validate(data, required_fields=None, allow_id=False):
 
     if not isinstance(data, dict):
         return "Body harus berupa JSON object"
+
+    if not data:
+        return "Body tidak boleh kosong"
 
     if required_fields is None:
         required_fields = []
@@ -206,15 +210,19 @@ def validate(data, required_fields=None, allow_id=False):
 def get_all():
 
     try:
-        return {
+
+        return jsonify({
             "message": "Data supplier berhasil diambil",
             "data": supplier.get_all()
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR GET ALL SUPPLIER:", repr(e))
+
+        return jsonify({
             "message": "Gagal mengambil data supplier"
-        }, 500
+        }), 500
 
 
 # ==========================================
@@ -223,22 +231,34 @@ def get_all():
 
 def get_by_id(id_supplier):
 
+    # Validasi ID supplier
+    error = validate_id_supplier(id_supplier)
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     try:
+
         data = supplier.get_by_id(id_supplier)
 
         if data is None:
-            return {
+            return jsonify({
                 "message": "Supplier tidak ditemukan"
-            }, 404
+            }), 404
 
-        return {
+        return jsonify({
             "data": data
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR GET SUPPLIER:", repr(e))
+
+        return jsonify({
             "message": "Gagal mengambil data supplier"
-        }, 500
+        }), 500
 
 
 # ==========================================
@@ -250,11 +270,14 @@ def create():
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # Memeriksa format JSON
     if not isinstance(data, dict):
-        return {
+        return jsonify({
             "message": "Body harus berupa JSON object"
-        }, 400
+        }), 400
 
     # Memastikan semua field wajib dikirim
     required_fields = {
@@ -270,9 +293,9 @@ def create():
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     # Normalisasi data
     data = normalize_data(data)
@@ -283,24 +306,27 @@ def create():
 
         # Memeriksa apakah ID sudah digunakan
         if supplier.get_by_id(id_supplier) is not None:
-            return {
+            return jsonify({
                 "message": "ID supplier sudah digunakan"
-            }, 409
+            }), 409
 
         # Menyimpan supplier
         supplier.create(data)
 
         data_baru = supplier.get_by_id(id_supplier)
 
-        return {
+        return jsonify({
             "message": "Supplier berhasil ditambahkan",
             "data": data_baru if data_baru is not None else data
-        }, 201
+        }), 201
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR CREATE SUPPLIER:", repr(e))
+
+        return jsonify({
             "message": "Gagal menambahkan supplier"
-        }, 400
+        }), 400
 
 
 # ==========================================
@@ -309,47 +335,62 @@ def create():
 
 def update(id_supplier, partial=False):
 
+    # Validasi ID supplier pada URL
+    error = validate_id_supplier(id_supplier)
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     # Memeriksa keberadaan supplier
     try:
+
         existing = supplier.get_by_id(id_supplier)
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR CHECK SUPPLIER:", repr(e))
+
+        return jsonify({
             "message": "Gagal mengambil data supplier"
-        }, 500
+        }), 500
 
     if existing is None:
-        return {
+        return jsonify({
             "message": "Supplier tidak ditemukan"
-        }, 404
+        }), 404
 
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     if not isinstance(data, dict):
-        return {
+        return jsonify({
             "message": "Body harus berupa JSON object"
-        }, 400
+        }), 400
 
     # ID supplier tidak boleh diubah
     if "id_supplier" in data:
-        return {
+        return jsonify({
             "message": "id_supplier tidak boleh diubah"
-        }, 400
+        }), 400
 
     # Memeriksa field yang tidak dikenal
     unknown = set(data.keys()) - set(FIELDS)
 
     if unknown:
-        return {
+        return jsonify({
             "message": "Field tidak dikenal: " + ", ".join(sorted(unknown))
-        }, 400
+        }), 400
 
     # PATCH minimal mengirim satu field
     if partial and not data:
-        return {
+        return jsonify({
             "message": "Kirim field yang ingin diubah"
-        }, 400
+        }), 400
 
     # PUT wajib mengirim semua field
     if not partial:
@@ -364,9 +405,9 @@ def update(id_supplier, partial=False):
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     # Normalisasi data
     data = normalize_data(data)
@@ -409,18 +450,45 @@ def update(id_supplier, partial=False):
         # Mengambil data terbaru
         data_baru = supplier.get_by_id(id_supplier)
 
-        return {
+        return jsonify({
             "message": "Supplier berhasil diperbarui",
             "data": data_baru if data_baru is not None else {
                 "id_supplier": id_supplier,
                 **merged
             }
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR UPDATE SUPPLIER:", repr(e))
+
+        return jsonify({
             "message": "Gagal memperbarui data supplier"
-        }, 400
+        }), 400
+
+
+# ==========================================
+# PUT SUPPLIER
+# ==========================================
+
+def put(id_supplier):
+
+    return update(
+        id_supplier,
+        partial=False
+    )
+
+
+# ==========================================
+# PATCH SUPPLIER
+# ==========================================
+
+def patch(id_supplier):
+
+    return update(
+        id_supplier,
+        partial=True
+    )
 
 
 # ==========================================
@@ -429,28 +497,44 @@ def update(id_supplier, partial=False):
 
 def delete(id_supplier):
 
+    # Validasi ID supplier
+    error = validate_id_supplier(id_supplier)
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     try:
 
         # Memeriksa keberadaan supplier
         if supplier.get_by_id(id_supplier) is None:
-            return {
+            return jsonify({
                 "message": "Supplier tidak ditemukan"
-            }, 404
+            }), 404
 
         # Menghapus supplier
         supplier.delete(id_supplier)
 
-        return {
+        return jsonify({
             "message": "Supplier berhasil dihapus"
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
-            "message": (
-                "Supplier tidak dapat dihapus karena "
-                "mungkin masih digunakan oleh tabel supply."
-            )
-        }, 409
+    except Exception as e:
+
+        print("ERROR DELETE SUPPLIER:", repr(e))
+
+        if getattr(e, "errno", None) == 1451:
+            return jsonify({
+                "message": (
+                    "Supplier tidak dapat dihapus karena "
+                    "masih digunakan oleh tabel supply."
+                )
+            }), 409
+
+        return jsonify({
+            "message": "Gagal menghapus supplier"
+        }), 500
 
 
 # ==========================================
@@ -460,25 +544,28 @@ def delete(id_supplier):
 def delete_all():
 
     try:
+
         total = supplier.delete_all()
 
-        return {
+        return jsonify({
             "message": (
                 f"Semua data supplier berhasil dihapus ({total} data)."
             ),
             "terhapus": total
-        }, 200
+        }), 200
 
     except Exception as e:
 
+        print("ERROR DELETE ALL SUPPLIER:", repr(e))
+
         if getattr(e, "errno", None) == 1451:
-            return {
+            return jsonify({
                 "message": (
                     "Data supplier tidak dapat dihapus semua karena "
                     "masih digunakan oleh supply."
                 )
-            }, 409
+            }), 409
 
-        return {
+        return jsonify({
             "message": "Gagal menghapus semua data supplier"
-        }, 500
+        }), 500

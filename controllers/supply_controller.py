@@ -2,8 +2,9 @@
 import re
 from datetime import datetime
 
-from flask import request
+from flask import request, jsonify
 from models import supply
+from utils.sanitizer import sanitize_dict
 
 
 # ==========================================
@@ -124,6 +125,9 @@ def validate(data, partial=False, allow_id=False):
     if not isinstance(data, dict):
         return "Body harus berupa JSON object"
 
+    if not data:
+        return "Body tidak boleh kosong"
+
     # Field yang diperbolehkan
     allowed_fields = set(EDITABLE_FIELDS)
 
@@ -142,6 +146,7 @@ def validate(data, partial=False, allow_id=False):
 
     # POST dan PUT wajib mengirim seluruh field
     if not partial:
+
         required_fields = set(EDITABLE_FIELDS)
 
         if allow_id:
@@ -161,6 +166,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "id_supply" in data:
+
         error = validate_identifier(
             "id_supply",
             data["id_supply"]
@@ -174,6 +180,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "id_supplier" in data:
+
         error = validate_identifier(
             "id_supplier",
             data["id_supplier"]
@@ -187,6 +194,7 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if "tanggal_supply" in data:
+
         error = validate_tanggal_supply(
             data["tanggal_supply"]
         )
@@ -204,15 +212,19 @@ def validate(data, partial=False, allow_id=False):
 def get_all():
 
     try:
-        return {
+
+        return jsonify({
             "message": "Data supply berhasil diambil",
             "data": supply.get_all()
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR GET ALL SUPPLY:", repr(e))
+
+        return jsonify({
             "message": "Gagal mengambil data supply"
-        }, 500
+        }), 500
 
 
 # ==========================================
@@ -221,22 +233,37 @@ def get_all():
 
 def get_by_id(id_supply):
 
+    # Validasi ID pada URL
+    error = validate_identifier(
+        "id_supply",
+        id_supply
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     try:
+
         data = supply.get_by_id(id_supply)
 
         if data is None:
-            return {
+            return jsonify({
                 "message": "Data supply tidak ditemukan"
-            }, 404
+            }), 404
 
-        return {
+        return jsonify({
             "data": data
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR GET SUPPLY:", repr(e))
+
+        return jsonify({
             "message": "Gagal mengambil data supply"
-        }, 500
+        }), 500
 
 
 # ==========================================
@@ -248,6 +275,9 @@ def create():
     # Mengambil body JSON
     data = request.get_json(silent=True)
 
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
+
     # Validasi seluruh data termasuk ID supply
     error = validate(
         data,
@@ -255,9 +285,9 @@ def create():
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     # Normalisasi data
     data = normalize_data(data)
@@ -268,27 +298,30 @@ def create():
 
         # Memeriksa apakah ID supply sudah digunakan
         if supply.get_by_id(id_supply) is not None:
-            return {
+            return jsonify({
                 "message": "ID supply sudah digunakan"
-            }, 409
+            }), 409
 
         # Menyimpan data supply
         supply.create(data)
 
         data_baru = supply.get_by_id(id_supply)
 
-        return {
+        return jsonify({
             "message": "Data supply berhasil ditambahkan",
             "data": data_baru if data_baru is not None else data
-        }, 201
+        }), 201
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR CREATE SUPPLY:", repr(e))
+
+        return jsonify({
             "message": (
                 "Gagal menambahkan supply. "
                 "Periksa id_supplier dan format tanggal."
             )
-        }, 400
+        }), 400
 
 
 # ==========================================
@@ -297,22 +330,40 @@ def create():
 
 def update(id_supply, partial=False):
 
+    # Validasi ID pada URL
+    error = validate_identifier(
+        "id_supply",
+        id_supply
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     # Memeriksa keberadaan supply
     try:
+
         existing = supply.get_by_id(id_supply)
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR CHECK SUPPLY:", repr(e))
+
+        return jsonify({
             "message": "Gagal mengambil data supply"
-        }, 500
+        }), 500
 
     if existing is None:
-        return {
+        return jsonify({
             "message": "Data supply tidak ditemukan"
-        }, 404
+        }), 404
 
     # Mengambil body JSON
     data = request.get_json(silent=True)
+
+    # Sanitasi input sebelum validasi
+    data = sanitize_dict(data)
 
     # Validasi data
     error = validate(
@@ -321,9 +372,9 @@ def update(id_supply, partial=False):
     )
 
     if error:
-        return {
+        return jsonify({
             "message": error
-        }, 400
+        }), 400
 
     # Normalisasi data
     data = normalize_data(data)
@@ -366,18 +417,45 @@ def update(id_supply, partial=False):
         # Mengambil data terbaru dari database
         data_baru = supply.get_by_id(id_supply)
 
-        return {
+        return jsonify({
             "message": "Data supply berhasil diperbarui",
             "data": data_baru if data_baru is not None else {
                 "id_supply": id_supply,
                 **merged
             }
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR UPDATE SUPPLY:", repr(e))
+
+        return jsonify({
             "message": "Gagal memperbarui data supply"
-        }, 400
+        }), 400
+
+
+# ==========================================
+# PUT SUPPLY
+# ==========================================
+
+def put(id_supply):
+
+    return update(
+        id_supply,
+        partial=False
+    )
+
+
+# ==========================================
+# PATCH SUPPLY
+# ==========================================
+
+def patch(id_supply):
+
+    return update(
+        id_supply,
+        partial=True
+    )
 
 
 # ==========================================
@@ -386,28 +464,50 @@ def update(id_supply, partial=False):
 
 def delete(id_supply):
 
+    # Validasi ID pada URL
+    error = validate_identifier(
+        "id_supply",
+        id_supply
+    )
+
+    if error:
+        return jsonify({
+            "message": error
+        }), 400
+
     try:
 
         # Memeriksa keberadaan supply
         if supply.get_by_id(id_supply) is None:
-            return {
+            return jsonify({
                 "message": "Data supply tidak ditemukan"
-            }, 404
+            }), 404
 
         # Menghapus data supply
         supply.delete(id_supply)
 
-        return {
+        return jsonify({
             "message": "Data supply berhasil dihapus"
-        }, 200
+        }), 200
 
-    except Exception:
-        return {
+    except Exception as e:
+
+        print("ERROR DELETE SUPPLY:", repr(e))
+
+        if getattr(e, "errno", None) == 1451:
+            return jsonify({
+                "message": (
+                    "Data supply tidak dapat dihapus karena "
+                    "masih memiliki detail supply."
+                )
+            }), 409
+
+        return jsonify({
             "message": (
                 "Data supply tidak dapat dihapus karena "
                 "mungkin masih memiliki detail supply."
             )
-        }, 409
+        }), 409
 
 
 # ==========================================
@@ -417,25 +517,28 @@ def delete(id_supply):
 def delete_all():
 
     try:
+
         total = supply.delete_all()
 
-        return {
+        return jsonify({
             "message": (
                 f"Semua data supply berhasil dihapus ({total} data)."
             ),
             "terhapus": total
-        }, 200
+        }), 200
 
     except Exception as e:
 
+        print("ERROR DELETE ALL SUPPLY:", repr(e))
+
         if getattr(e, "errno", None) == 1451:
-            return {
+            return jsonify({
                 "message": (
                     "Data supply tidak dapat dihapus semua karena "
                     "masih memiliki detail supply."
                 )
-            }, 409
+            }), 409
 
-        return {
+        return jsonify({
             "message": "Gagal menghapus semua data supply"
-        }, 500
+        }), 500
