@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
 
     <title>Client Dashboard | ElectroShop API Testing</title>
 
@@ -49,9 +52,9 @@
           <h1>Client Dashboard</h1>
           <p>
             Uji komunikasi antara frontend eksternal (port 5001) dan backend
-            ElectroShop (port 5000). Karena port 5001 adalah origin berbeda
-            yang tidak terdaftar di whitelist CORS backend, request dari
-            halaman ini akan diblokir oleh browser.
+            ElectroShop (port 5000). Karena port 5001 adalah origin berbeda yang
+            tidak terdaftar di whitelist CORS backend, request dari halaman ini
+            akan diblokir oleh browser.
           </p>
         </div>
 
@@ -186,7 +189,11 @@
                 </button>
               </div>
 
-              <select id="httpMethod" class="visually-hidden" aria-label="HTTP Method">
+              <select
+                id="httpMethod"
+                class="visually-hidden"
+                aria-label="HTTP Method"
+              >
                 <option value="GET">GET</option>
                 <option value="POST">POST</option>
                 <option value="PUT">PUT</option>
@@ -207,10 +214,16 @@
               </div>
 
               <!-- Live endpoint preview -->
-              <div class="endpoint-preview" id="endpointPreview" data-method="GET">
+              <div
+                class="endpoint-preview"
+                id="endpointPreview"
+                data-method="GET"
+              >
                 <div class="endpoint-preview-top">
                   <span class="preview-label">Target Request</span>
-                  <span class="method-badge get" id="endpointMethodBadge">GET</span>
+                  <span class="method-badge get" id="endpointMethodBadge"
+                    >GET</span
+                  >
                 </div>
 
                 <code id="requestUrl">http://127.0.0.1:5000/api/produk</code>
@@ -290,8 +303,8 @@
               />
 
               <small>
-                Endpoint <code>/api/produk</code> membutuhkan autentikasi.
-                Token dikirim melalui header
+                Endpoint <code>/api/produk</code> membutuhkan autentikasi. Token
+                dikirim melalui header
                 <code>Authorization: Bearer &lt;token&gt;</code> dan dapat
                 memicu preflight CORS.
               </small>
@@ -383,7 +396,9 @@
             </button>
           </div>
 
-          <pre id="responseOutput" class="response-output">Belum ada response dari server.</pre>
+          <pre id="responseOutput" class="response-output">
+Belum ada response dari server.</pre
+          >
 
           <!-- CORS notice -->
           <div class="notice">
