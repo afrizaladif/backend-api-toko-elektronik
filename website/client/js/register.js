@@ -292,3 +292,15 @@ document.querySelectorAll('.toggle-password').forEach((button) => {
 // =====================================
 
 resetPasswordToggles();
+
+// =====================================
+// INISIALISASI LUCIDE
+// Dipindahkan dari inline script di register.html agar patuh CSP
+// (script-src 'self').
+// =====================================
+
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.lucide) {
+    window.lucide.createIcons();
+  }
+});
