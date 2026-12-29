@@ -1,4 +1,6 @@
 
+import re
+
 from flask import jsonify, request
 from models import merk
 
@@ -25,25 +27,40 @@ def validasi(data, wajib_lengkap=True):
 
     # Validasi ID merk
     if "id_merk" in data:
-        if not isinstance(data["id_merk"], str):
+        id_merk = data["id_merk"]
+
+        if not isinstance(id_merk, str):
             return "id_merk harus berupa teks."
 
-        if not data["id_merk"].strip():
+        if not id_merk.strip():
             return "id_merk tidak boleh kosong."
 
-        if len(data["id_merk"]) > 20:
+        if len(id_merk) > 20:
             return "id_merk maksimal 20 karakter."
+
+        # ID hanya boleh berisi huruf, angka, dan tanda hubung
+        if not re.fullmatch(r"[A-Za-z0-9-]+", id_merk):
+            return "id_merk hanya boleh berisi huruf, angka, dan tanda hubung."
 
     # Validasi nama merk
     if "nama_merk" in data:
-        if not isinstance(data["nama_merk"], str):
+        nama_merk = data["nama_merk"]
+
+        if not isinstance(nama_merk, str):
             return "nama_merk harus berupa teks."
 
-        if not data["nama_merk"].strip():
+        if not nama_merk.strip():
             return "nama_merk tidak boleh kosong."
 
-        if len(data["nama_merk"]) > 50:
+        if len(nama_merk) > 50:
             return "nama_merk maksimal 50 karakter."
+
+        # Nama merk hanya menerima huruf, angka, spasi,
+        # titik, koma, &, apostrof, dan tanda hubung.
+        pola_nama = r"[A-Za-zÀ-ÿ0-9 .,&'-]+"
+
+        if not re.fullmatch(pola_nama, nama_merk):
+            return "nama_merk mengandung karakter yang tidak diizinkan."
 
     return None
 

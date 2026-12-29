@@ -1,4 +1,5 @@
 
+import re
 from decimal import Decimal, InvalidOperation
 
 from flask import request
@@ -17,6 +18,34 @@ FIELDS = {
     "stok",
     "diskon_produk"
 }
+
+
+# ==========================================
+# VALIDASI TEKS UNTUK MITIGASI XSS
+# ==========================================
+
+def validate_text(field, value, max_length):
+
+    if not isinstance(value, str):
+        return f"{field} harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return f"{field} tidak boleh kosong"
+
+    if len(value) > max_length:
+        return f"{field} maksimal {max_length} karakter"
+
+    # Menolak karakter pembentuk markup HTML
+    if "<" in value or ">" in value:
+        return f"{field} tidak boleh mengandung markup HTML"
+
+    # Menolak karakter kontrol yang tidak diperlukan
+    if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):
+        return f"{field} mengandung karakter yang tidak valid"
+
+    return None
 
 
 # ==========================================
@@ -78,14 +107,16 @@ def validate(data, partial=False, allow_id=False):
     # ======================================
 
     if allow_id:
-
         id_produk = data.get("id_produk")
 
-        if not isinstance(id_produk, str) or not id_produk.strip():
-            return "id_produk wajib berupa teks dan tidak boleh kosong"
+        error = validate_text(
+            "id_produk",
+            id_produk,
+            20
+        )
 
-        if len(id_produk.strip()) > 20:
-            return "id_produk maksimal 20 karakter"
+        if error:
+            return error
 
     # ======================================
     # VALIDASI FIELD TEKS
@@ -102,16 +133,14 @@ def validate(data, partial=False, allow_id=False):
         if field not in data:
             continue
 
-        value = data[field]
+        error = validate_text(
+            field,
+            data[field],
+            max_length
+        )
 
-        if not isinstance(value, str):
-            return f"{field} harus berupa teks"
-
-        if not value.strip():
-            return f"{field} tidak boleh kosong"
-
-        if len(value.strip()) > max_length:
-            return f"{field} maksimal {max_length} karakter"
+        if error:
+            return error
 
     # ======================================
     # VALIDASI HARGA DAN DISKON
@@ -184,12 +213,14 @@ def validate(data, partial=False, allow_id=False):
 
 def normalize_data(data):
     """
-    Membersihkan spasi pada field teks.
+    Membersihkan spasi di awal dan akhir
+    field teks sebelum data diproses.
     """
 
     normalized = data.copy()
 
     text_fields = {
+        "id_produk",
         "id_merk",
         "id_kategori",
         "nama_produk"
@@ -268,7 +299,7 @@ def create():
     # Membersihkan data teks
     data = normalize_data(data)
 
-    id_produk = data["id_produk"].strip()
+    id_produk = data["id_produk"]
 
     # Memisahkan ID produk dari atribut lainnya
     product_data = {

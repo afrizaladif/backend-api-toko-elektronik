@@ -1,7 +1,13 @@
 
+import re
+
 from flask import request
 from models import unit_produk
 
+
+# ==========================================
+# FIELD UNIT PRODUK YANG DAPAT DIUBAH
+# ==========================================
 
 EDITABLE_FIELDS = {
     "id_detail_supply",
@@ -10,155 +16,443 @@ EDITABLE_FIELDS = {
 }
 
 
+# ==========================================
+# VALIDASI IDENTIFIER
+# ==========================================
+
+def validate_identifier(field, value, max_length=20):
+    """
+    Memvalidasi ID agar hanya berisi huruf,
+    angka, tanda hubung, dan underscore.
+    """
+
+    if not isinstance(value, str):
+        return f"{field} harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return f"{field} tidak boleh kosong"
+
+    if len(value) > max_length:
+        return f"{field} maksimal {max_length} karakter"
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        return (
+            f"{field} hanya boleh berisi huruf, "
+            "angka, tanda hubung, dan underscore"
+        )
+
+    return None
+
+
+# ==========================================
+# VALIDASI STATUS UNIT PRODUK
+# ==========================================
+
+def validate_status(value):
+    """
+    Memvalidasi status unit produk.
+    Sesuaikan pilihan status dengan aturan bisnis
+    dan nilai ENUM pada database.
+    """
+
+    if not isinstance(value, str):
+        return "status harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return "status tidak boleh kosong"
+
+    if len(value) > 20:
+        return "status maksimal 20 karakter"
+
+    if "<" in value or ">" in value:
+        return "status tidak boleh mengandung markup HTML"
+
+    if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):
+        return "status mengandung karakter yang tidak valid"
+
+    # Sesuaikan dengan nilai status yang digunakan database.
+    allowed_status = {
+        "Tersedia",
+        "Terjual",
+        "Rusak",
+        "Retur"
+    }
+
+    if value not in allowed_status:
+        return (
+            "status harus berupa salah satu dari: "
+            + ", ".join(sorted(allowed_status))
+        )
+
+    return None
+
+
+# ==========================================
+# NORMALISASI DATA UNIT PRODUK
+# ==========================================
+
+def normalize_data(data):
+    """
+    Membersihkan spasi di awal dan akhir
+    field teks.
+    """
+
+    normalized = data.copy()
+
+    text_fields = {
+        "kode_serial",
+        "id_detail_supply",
+        "id_produk",
+        "status"
+    }
+
+    for field in text_fields:
+        if field in normalized and isinstance(normalized[field], str):
+            normalized[field] = normalized[field].strip()
+
+    return normalized
+
+
+# ==========================================
+# VALIDASI DATA UNIT PRODUK
+# ==========================================
+
+def validate(data, partial=False, allow_id=False):
+    """
+    Memvalidasi data unit produk.
+
+    partial=True:
+        Digunakan untuk PATCH.
+        Hanya field yang dikirim yang divalidasi.
+
+    allow_id=True:
+        Digunakan untuk POST.
+        kode_serial boleh dikirim.
+    """
+
+    # Memastikan body berupa JSON object
+    if not isinstance(data, dict):
+        return "Body harus berupa JSON object"
+
+    # Field yang diperbolehkan
+    allowed_fields = set(EDITABLE_FIELDS)
+
+    if allow_id:
+        allowed_fields.add("kode_serial")
+
+    # Memeriksa field yang tidak dikenal
+    unknown = set(data.keys()) - allowed_fields
+
+    if unknown:
+        return "Field tidak dikenal: " + ", ".join(sorted(unknown))
+
+    # Primary key tidak boleh diubah melalui PUT/PATCH
+    if not allow_id and "kode_serial" in data:
+        return "kode_serial tidak boleh diubah"
+
+    # POST dan PUT wajib mengirim seluruh field
+    if not partial:
+        required_fields = set(EDITABLE_FIELDS)
+
+        if allow_id:
+            required_fields.add("kode_serial")
+
+        missing = required_fields - set(data.keys())
+
+        if missing:
+            return "Field wajib dikirim: " + ", ".join(sorted(missing))
+
+    # PATCH wajib mengirim minimal satu field
+    elif not data:
+        return "Kirim minimal satu field yang ingin diubah"
+
+    # ======================================
+    # VALIDASI KODE SERIAL
+    # ======================================
+
+    if "kode_serial" in data:
+        error = validate_identifier(
+            "kode_serial",
+            data["kode_serial"]
+        )
+
+        if error:
+            return error
+
+    # ======================================
+    # VALIDASI ID DETAIL SUPPLY
+    # ======================================
+
+    if "id_detail_supply" in data:
+        error = validate_identifier(
+            "id_detail_supply",
+            data["id_detail_supply"]
+        )
+
+        if error:
+            return error
+
+    # ======================================
+    # VALIDASI ID PRODUK
+    # ======================================
+
+    if "id_produk" in data:
+        error = validate_identifier(
+            "id_produk",
+            data["id_produk"]
+        )
+
+        if error:
+            return error
+
+    # ======================================
+    # VALIDASI STATUS
+    # ======================================
+
+    if "status" in data:
+        error = validate_status(data["status"])
+
+        if error:
+            return error
+
+    return None
+
+
+# ==========================================
+# GET SEMUA UNIT PRODUK
+# ==========================================
+
 def get_all():
+
     try:
         return {
             "message": "Data unit produk berhasil diambil",
             "data": unit_produk.get_all()
         }, 200
-    except Exception:
-        return {"message": "Gagal mengambil data unit produk"}, 500
 
+    except Exception:
+        return {
+            "message": "Gagal mengambil data unit produk"
+        }, 500
+
+
+# ==========================================
+# GET UNIT PRODUK BERDASARKAN KODE SERIAL
+# ==========================================
 
 def get_by_id(kode_serial):
+
     try:
         data = unit_produk.get_by_id(kode_serial)
 
         if data is None:
-            return {"message": "Unit produk tidak ditemukan"}, 404
+            return {
+                "message": "Unit produk tidak ditemukan"
+            }, 404
 
-        return {"data": data}, 200
-    except Exception:
-        return {"message": "Gagal mengambil data unit produk"}, 500
-
-
-def validate(data, partial=False):
-    if not isinstance(data, dict):
-        return "Body harus berupa JSON"
-
-    if "kode_serial" in data:
-        return "kode_serial tidak boleh diubah"
-
-    unknown = set(data) - EDITABLE_FIELDS
-
-    if unknown:
-        return "Field tidak dikenal: " + ", ".join(sorted(unknown))
-
-    if not partial:
-        missing = EDITABLE_FIELDS - set(data)
-
-        if missing:
-            return "Field wajib dikirim: " + ", ".join(sorted(missing))
-
-    elif not data:
-        return "Kirim minimal satu field yang ingin diubah"
-
-    for field in EDITABLE_FIELDS:
-        if field in data:
-            value = data[field]
-
-            if not isinstance(value, str) or not value.strip():
-                return f"{field} wajib berupa teks yang tidak kosong"
-
-            if len(value) > 20:
-                return f"{field} maksimal 20 karakter"
-
-    return None
-
-
-def create():
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return {"message": "Body harus berupa JSON"}, 400
-
-    kode_serial = data.get("kode_serial")
-
-    if not isinstance(kode_serial, str) or not kode_serial.strip():
-        return {"message": "kode_serial wajib diisi"}, 400
-
-    if len(kode_serial) > 20:
-        return {"message": "kode_serial maksimal 20 karakter"}, 400
-
-    error = validate(data)
-
-    if error:
-        return {"message": error}, 400
-
-    try:
-        if unit_produk.get_by_id(kode_serial):
-            return {"message": "Kode serial sudah digunakan"}, 409
-
-        unit_produk.create(data)
-
-        return {"message": "Unit produk berhasil ditambahkan"}, 201
+        return {
+            "data": data
+        }, 200
 
     except Exception:
         return {
-            "message": "Gagal menambahkan unit produk. Periksa id_detail_supply dan id_produk."
+            "message": "Gagal mengambil data unit produk"
+        }, 500
+
+
+# ==========================================
+# POST TAMBAH UNIT PRODUK
+# ==========================================
+
+def create():
+
+    # Mengambil body JSON
+    data = request.get_json(silent=True)
+
+    # Validasi seluruh data termasuk kode serial
+    error = validate(
+        data,
+        allow_id=True
+    )
+
+    if error:
+        return {
+            "message": error
+        }, 400
+
+    # Normalisasi data
+    data = normalize_data(data)
+
+    kode_serial = data["kode_serial"]
+
+    try:
+
+        # Memeriksa apakah kode serial sudah digunakan
+        if unit_produk.get_by_id(kode_serial) is not None:
+            return {
+                "message": "Kode serial sudah digunakan"
+            }, 409
+
+        # Menyimpan unit produk
+        unit_produk.create(data)
+
+        data_baru = unit_produk.get_by_id(kode_serial)
+
+        return {
+            "message": "Unit produk berhasil ditambahkan",
+            "data": data_baru if data_baru is not None else data
+        }, 201
+
+    except Exception:
+        return {
+            "message": (
+                "Gagal menambahkan unit produk. "
+                "Periksa id_detail_supply dan id_produk."
+            )
         }, 400
 
 
+# ==========================================
+# PUT DAN PATCH UNIT PRODUK
+# ==========================================
+
 def update(kode_serial, partial=False):
+
+    # Memeriksa keberadaan unit produk
     try:
         existing = unit_produk.get_by_id(kode_serial)
-    except Exception:
-        return {"message": "Gagal mengambil data unit produk"}, 500
-
-    if existing is None:
-        return {"message": "Unit produk tidak ditemukan"}, 404
-
-    data = request.get_json(silent=True)
-    error = validate(data, partial=partial)
-
-    if error:
-        return {"message": error}, 400
-
-    if partial:
-        merged = {
-            field: existing[field]
-            for field in EDITABLE_FIELDS
-        }
-        merged.update(data)
-        unit_produk.patch(kode_serial, data)
-    else:
-        merged = data
-        unit_produk.update(kode_serial, data)
-
-    return {
-        "message": "Unit produk berhasil diperbarui",
-        "data": {
-            "kode_serial": kode_serial,
-            **merged
-        }
-    }, 200
-
-
-def delete(kode_serial):
-    try:
-        if unit_produk.get_by_id(kode_serial) is None:
-            return {"message": "Unit produk tidak ditemukan"}, 404
-
-        unit_produk.delete(kode_serial)
-
-        return {"message": "Unit produk berhasil dihapus"}, 200
 
     except Exception:
         return {
-            "message": "Unit produk tidak dapat dihapus karena mungkin masih digunakan dalam detail pembelian."
+            "message": "Gagal mengambil data unit produk"
+        }, 500
+
+    if existing is None:
+        return {
+            "message": "Unit produk tidak ditemukan"
+        }, 404
+
+    # Mengambil body JSON
+    data = request.get_json(silent=True)
+
+    # Validasi data
+    error = validate(
+        data,
+        partial=partial
+    )
+
+    if error:
+        return {
+            "message": error
+        }, 400
+
+    # Normalisasi data
+    data = normalize_data(data)
+
+    try:
+
+        if partial:
+
+            # PATCH hanya memperbarui field yang dikirim
+            update_data = data
+
+            # Menggabungkan data lama dan data baru
+            merged = {
+                field: existing[field]
+                for field in EDITABLE_FIELDS
+            }
+
+            merged.update(update_data)
+
+            unit_produk.patch(
+                kode_serial,
+                update_data
+            )
+
+        else:
+
+            # PUT mengganti seluruh field yang dapat diedit
+            update_data = {
+                field: data[field]
+                for field in EDITABLE_FIELDS
+            }
+
+            merged = update_data
+
+            unit_produk.update(
+                kode_serial,
+                update_data
+            )
+
+        # Mengambil data terbaru
+        data_baru = unit_produk.get_by_id(kode_serial)
+
+        return {
+            "message": "Unit produk berhasil diperbarui",
+            "data": data_baru if data_baru is not None else {
+                "kode_serial": kode_serial,
+                **merged
+            }
+        }, 200
+
+    except Exception:
+        return {
+            "message": "Gagal memperbarui data unit produk"
+        }, 400
+
+
+# ==========================================
+# DELETE UNIT PRODUK
+# ==========================================
+
+def delete(kode_serial):
+
+    try:
+
+        # Memeriksa keberadaan unit produk
+        if unit_produk.get_by_id(kode_serial) is None:
+            return {
+                "message": "Unit produk tidak ditemukan"
+            }, 404
+
+        # Menghapus unit produk
+        unit_produk.delete(kode_serial)
+
+        return {
+            "message": "Unit produk berhasil dihapus"
+        }, 200
+
+    except Exception:
+        return {
+            "message": (
+                "Unit produk tidak dapat dihapus karena "
+                "mungkin masih digunakan dalam detail pembelian."
+            )
         }, 409
 
 
+# ==========================================
+# DELETE SEMUA UNIT PRODUK
+# ==========================================
+
 def delete_all():
+
     try:
         total = unit_produk.delete_all()
 
         return {
-            "message": f"Semua data unit produk berhasil dihapus ({total} data).",
+            "message": (
+                f"Semua data unit produk berhasil dihapus ({total} data)."
+            ),
             "terhapus": total
         }, 200
 
     except Exception as e:
+
         if getattr(e, "errno", None) == 1451:
             return {
                 "message": (
@@ -167,4 +461,6 @@ def delete_all():
                 )
             }, 409
 
-        return {"message": "Gagal menghapus semua data unit produk"}, 500
+        return {
+            "message": "Gagal menghapus semua data unit produk"
+        }, 500

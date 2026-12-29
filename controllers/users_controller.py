@@ -1,5 +1,7 @@
 
-from flask import request
+import re
+
+from flask import request, g
 from models import users
 
 
@@ -13,6 +15,23 @@ FIELDS = {
     "password": 255,
     "no_telepon": 20
 }
+
+
+# =====================================
+# VALIDASI ID USER
+# =====================================
+
+def validate_id_user(id_user):
+
+    if not isinstance(id_user, str):
+        return False
+
+    id_user = id_user.strip()
+
+    if not id_user or len(id_user) > 20:
+        return False
+
+    return bool(re.fullmatch(r"[A-Za-z0-9_-]+", id_user))
 
 
 # =====================================
@@ -44,13 +63,147 @@ def public_users(data):
 
 
 # =====================================
-# VALIDASI DATA
+# NORMALISASI DATA
+# =====================================
+
+def normalize_data(data):
+
+    normalized = data.copy()
+
+    for field in ("nama_user", "email", "no_telepon"):
+        if field in normalized and isinstance(normalized[field], str):
+            normalized[field] = normalized[field].strip()
+
+    # Password tidak di-strip agar karakter
+    # spasi yang sengaja digunakan tetap dipertahankan.
+    return normalized
+
+
+# =====================================
+# VALIDASI NAMA USER
+# =====================================
+
+def validate_nama_user(value):
+
+    if not isinstance(value, str):
+        return "nama_user harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return "nama_user tidak boleh kosong"
+
+    if len(value) > FIELDS["nama_user"]:
+        return "nama_user maksimal 100 karakter"
+
+    # Mengizinkan huruf Unicode, spasi, titik,
+    # apostrof, dan tanda hubung.
+    # Menolak HTML tag dan karakter khusus lainnya.
+    if not re.fullmatch(r"[^\W\d_][\w .'-]*", value, re.UNICODE):
+        return "nama_user mengandung karakter yang tidak valid"
+
+    if re.search(r"[\x00-\x1F\x7F]", value):
+        return "nama_user mengandung karakter kontrol yang tidak valid"
+
+    return None
+
+
+# =====================================
+# VALIDASI EMAIL
+# =====================================
+
+def validate_email(value):
+
+    if not isinstance(value, str):
+        return "email harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return "email tidak boleh kosong"
+
+    if len(value) > FIELDS["email"]:
+        return "email maksimal 100 karakter"
+
+    # Format email sederhana:
+    # nama@domain.com
+    email_pattern = (
+        r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+"
+        r"@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"
+    )
+
+    if not re.fullmatch(email_pattern, value):
+        return "Format email tidak valid"
+
+    if ".." in value:
+        return "Format email tidak valid"
+
+    return None
+
+
+# =====================================
+# VALIDASI PASSWORD
+# =====================================
+
+def validate_password(value):
+
+    if not isinstance(value, str):
+        return "password harus berupa teks"
+
+    if not value:
+        return "password tidak boleh kosong"
+
+    if len(value) > FIELDS["password"]:
+        return "password maksimal 255 karakter"
+
+    # Batas input bcrypt adalah 72 byte.
+    if len(value.encode("utf-8")) > 72:
+        return "Password maksimal 72 byte"
+
+    if re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", value):
+        return "Password mengandung karakter kontrol yang tidak valid"
+
+    # Password boleh mengandung karakter khusus,
+    # termasuk karakter < dan >.
+    return None
+
+
+# =====================================
+# VALIDASI NOMOR TELEPON
+# =====================================
+
+def validate_no_telepon(value):
+
+    if not isinstance(value, str):
+        return "no_telepon harus berupa teks"
+
+    value = value.strip()
+
+    if not value:
+        return "no_telepon tidak boleh kosong"
+
+    if len(value) > FIELDS["no_telepon"]:
+        return "no_telepon maksimal 20 karakter"
+
+    # Mengizinkan angka, tanda +, tanda kurung,
+    # spasi, dan tanda hubung.
+    if not re.fullmatch(r"[0-9+() -]+", value):
+        return "Nomor telepon mengandung karakter yang tidak valid"
+
+    if not re.search(r"\d", value):
+        return "Nomor telepon harus mengandung angka"
+
+    return None
+
+
+# =====================================
+# VALIDASI DATA USER
 # =====================================
 
 def validate(data, required_fields):
 
     if not isinstance(data, dict):
-        return "Body harus berupa JSON"
+        return "Body harus berupa JSON object"
 
     # Menolak field yang tidak dikenal
     unknown = set(data.keys()) - set(FIELDS.keys())
@@ -64,37 +217,28 @@ def validate(data, required_fields):
     # Memeriksa field wajib
     for field in required_fields:
 
-        value = data.get(field)
+        if field not in data:
+            return f"{field} wajib dikirim"
 
-        if not isinstance(value, str) or not value.strip():
-            return (
-                f"{field} wajib diisi "
-                "dan harus berupa teks"
-            )
+        value = data[field]
 
-        if len(value) > FIELDS[field]:
-            return (
-                f"{field} maksimal "
-                f"{FIELDS[field]} karakter"
-            )
+        if field == "nama_user":
+            error = validate_nama_user(value)
 
-        # Batas password bcrypt
-        if (
-            field == "password"
-            and len(value.encode("utf-8")) > 72
-        ):
-            return "Password maksimal 72 byte"
+        elif field == "email":
+            error = validate_email(value)
 
-    # Validasi format email
-    if "email" in data:
+        elif field == "password":
+            error = validate_password(value)
 
-        email = data["email"].strip()
+        elif field == "no_telepon":
+            error = validate_no_telepon(value)
 
-        if (
-            "@" not in email
-            or "." not in email.split("@")[-1]
-        ):
-            return "Format email tidak valid"
+        else:
+            error = None
+
+        if error:
+            return error
 
     return None
 
@@ -129,6 +273,11 @@ def get_all():
 
 def get_by_id(id_user):
 
+    if not validate_id_user(id_user):
+        return {
+            "message": "ID user tidak valid"
+        }, 400
+
     try:
 
         data = users.get_by_id(id_user)
@@ -162,7 +311,7 @@ def create():
 
     if not isinstance(data, dict):
         return {
-            "message": "Body harus berupa JSON"
+            "message": "Body harus berupa JSON object"
         }, 400
 
     # Semua field wajib saat registrasi
@@ -173,19 +322,20 @@ def create():
             "message": error
         }, 400
 
+    # Normalisasi data
+    data = normalize_data(data)
+
     try:
 
-        # Mengirim data asli ke model
-        # Hash password dilakukan di models/users.py
+        # Password dikirim ke model.
+        # Hashing tetap dilakukan di models/users.py.
         user_data = {
-            field: data[field].strip()
-            if field != "password"
-            else data[field]
+            field: data[field]
             for field in FIELDS
         }
 
-        # ID dibuat otomatis oleh model
-        # Role otomatis customer
+        # ID dibuat otomatis oleh model.
+        # Role otomatis customer.
         id_user = users.create(user_data)
 
         return {
@@ -226,11 +376,16 @@ def create():
 
 def update(id_user, partial=False):
 
+    if not validate_id_user(id_user):
+        return {
+            "message": "ID user tidak valid"
+        }, 400
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
         return {
-            "message": "Body harus berupa JSON"
+            "message": "Body harus berupa JSON object"
         }, 400
 
     if not data:
@@ -238,8 +393,8 @@ def update(id_user, partial=False):
             "message": "Kirim data yang ingin diperbarui"
         }, 400
 
-    # PUT wajib mengirim semua field
-    # PATCH hanya memvalidasi field yang dikirim
+    # PUT wajib mengirim semua field.
+    # PATCH hanya memvalidasi field yang dikirim.
     required_fields = (
         list(data.keys())
         if partial
@@ -253,6 +408,9 @@ def update(id_user, partial=False):
             "message": error
         }, 400
 
+    # Normalisasi data
+    update_data = normalize_data(data)
+
     try:
 
         # Memeriksa keberadaan user
@@ -263,53 +421,29 @@ def update(id_user, partial=False):
                 "message": "User tidak ditemukan"
             }, 404
 
-        # Membuat salinan data
-        # Tidak melakukan hashing di controller
-        update_data = {
-            field: value.strip()
-            if field != "password"
-            else value
-            for field, value in data.items()
-        }
-
         if partial:
 
-            # PATCH memperbarui sebagian data
-            # Model akan melakukan hashing jika password dikirim
+            # PATCH memperbarui sebagian data.
+            # Model menangani hashing jika password dikirim.
             users.patch(id_user, update_data)
-
-            result = {
-                "id_user": id_user,
-                "nama_user": update_data.get(
-                    "nama_user",
-                    existing["nama_user"]
-                ),
-                "email": update_data.get(
-                    "email",
-                    existing["email"]
-                ),
-                "no_telepon": update_data.get(
-                    "no_telepon",
-                    existing["no_telepon"]
-                )
-            }
 
         else:
 
-            # PUT memperbarui seluruh data
-            # Model akan melakukan hashing password
+            # PUT memperbarui seluruh data.
+            # Model menangani hashing password.
             users.update(id_user, update_data)
 
-            result = {
-                "id_user": id_user,
-                "nama_user": update_data["nama_user"],
-                "email": update_data["email"],
-                "no_telepon": update_data["no_telepon"]
-            }
+        # Mengambil data terbaru setelah perubahan
+        updated_user = users.get_by_id(id_user)
+
+        if updated_user is None:
+            return {
+                "message": "Data user tidak ditemukan setelah diperbarui"
+            }, 404
 
         return {
             "message": "Data user berhasil diperbarui",
-            "data": result
+            "data": public_user(updated_user)
         }, 200
 
     except ValueError as e:
@@ -337,6 +471,11 @@ def update(id_user, partial=False):
 # =====================================
 
 def delete(id_user):
+
+    if not validate_id_user(id_user):
+        return {
+            "message": "ID user tidak valid"
+        }, 400
 
     try:
 
@@ -367,33 +506,35 @@ def delete(id_user):
             }, 409
 
         return {
-            "message": (
-                "Terjadi kesalahan saat menghapus user"
-            )
+            "message": "Terjadi kesalahan saat menghapus user"
         }, 500
 
 
 # =====================================
-# DELETE SEMUA USER (KECUALI ADMIN AKTIF)
+# DELETE SEMUA USER
+# KECUALI ADMIN AKTIF
 # =====================================
 
 def delete_all():
 
     try:
-        from flask import g
 
         current_user = getattr(g, "current_user", None) or {}
+
         current_admin_id = (
             current_user.get("id_user")
             or current_user.get("id")
         )
 
-        total = users.delete_all(exclude_id=current_admin_id)
+        total = users.delete_all(
+            exclude_id=current_admin_id
+        )
 
         return {
             "message": (
                 "Semua data user berhasil dihapus "
-                f"({total} data). Akun admin yang sedang login dipertahankan."
+                f"({total} data). "
+                "Akun admin yang sedang login dipertahankan."
             ),
             "terhapus": total
         }, 200
@@ -405,8 +546,8 @@ def delete_all():
         if getattr(e, "errno", None) == 1451:
             return {
                 "message": (
-                    "User tidak dapat dihapus semua karena masih "
-                    "memiliki data terkait"
+                    "User tidak dapat dihapus semua karena "
+                    "masih memiliki data terkait"
                 )
             }, 409
 
